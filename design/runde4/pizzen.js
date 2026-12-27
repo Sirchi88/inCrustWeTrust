@@ -1,0 +1,7 @@
+// rendert die vier Kreisel-Pizzen als fertige Bilder nach img/
+const {chromium}=require('playwright'),fs=require('fs'),D='../runde3/img/',T='/tmp/claude-0/s/954398177758/scratchpad/';
+const u=f=>'data:image/webp;base64,'+fs.readFileSync(f).toString('base64');
+const Z={salami:[['kaese',9,80],['salami',10,86],['basilikum',5,56]],schinken:[['kaese',9,80],['schinken',7,92],['pilze',7,70],['rucola',5,48]],mozzarella:[['kaese',13,88],['basilikum',7,62]],diavolo:[['kaese',8,78],['scharf',11,82],['zwiebeln',5,62],['oliven',9,38],['basilikum',3,52]]};
+(async()=>{const b=await chromium.launch();await Promise.all(Object.entries(Z).map(async([n,z],q)=>{let s=77+q*31;const r=()=>(s=(s*16807)%2147483647)/2147483647;const all=[];let h='';
+for(const[k,c,w]of z){const own=[];for(let i=0;i<c;i++){let b0,bs=-1;for(let j=0;j<400;j++){const a=r()*6.283,R=124*Math.sqrt(r()),p=[200+R*Math.cos(a),200+R*Math.sin(a)],m=(l,f)=>l.reduce((v,e)=>Math.min(v,Math.hypot(e[0]-p[0],e[1]-p[1])*f),99),v=Math.min(m(all,1),m(own,.5));if(v>bs){bs=v;b0=p}}own.push(b0);all.push(b0);h+=`<img src="${u(k==='scharf'?T+'scharf'+i%4+'.webp':D+k+i%4+'b.webp')}" style="width:${w/4}%;left:${b0[0]/4}%;top:${b0[1]/4}%;transform:translate(-50%,-50%) rotate(${r()*360}deg)">`}}
+const p=await b.newPage({viewport:{width:800,height:800}});await p.setContent(`<style>body{margin:0;background:none}img{position:absolute}</style><img src="${u(D+'teigb.webp')}" style="width:100%">${h}`);await p.waitForTimeout(400);await p.screenshot({path:T+'p-'+n+'.png',omitBackground:true})}));await b.close()})()

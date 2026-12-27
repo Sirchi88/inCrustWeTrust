@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hof-Pizza Runde 4</title>
+<meta name="claude:search" content="Vierte Runde: das Plakat-Design einer privaten Pizza-Bestellseite in sechs Farbwelten. Vier Pizzen drehen sich per Wischen wie auf einem Kreisel, eigene Pizza belegen, Kamerafahrt in den Ofen mit Live-Feuer, Abholcode.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo:wght@500;700&family=Archivo+Narrow:wght@700&family=Caveat:wght@700&family=Figtree:wght@500;700&display=swap">
+<style>
+*{box-sizing:border-box;min-width:0}
+:root{--lg:url(LOGODATA);color-scheme:light}
+html,body{height:100%;margin:0}
+body{background:#fff;color:#161616;font:16px/1.45 Figtree,system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden}
+button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+:focus-visible{outline:3px solid #2b6cff;outline-offset:2px}
+/* Galerie-Leiste */
+.nav{flex:none;padding:8px 12px;border-bottom:1px solid #ddd;display:grid;gap:8px;background:#fff;z-index:20}
+.nav h1{font-size:17px;line-height:1.2;margin:0}.nav p{margin:0;font-size:14px;color:#555}
+.pick{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+.pick button{height:44px;border-radius:10px;font-weight:700;font-size:17px;background:var(--a);color:var(--b)}
+.pick button{border:1px solid #0002}.pick button span{display:none}
+.pick [aria-pressed=true]{box-shadow:0 0 0 2px #fff,0 0 0 5px #161616}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);background:#eee;border-radius:10px;padding:3px}
+.seg button{height:40px;border-radius:8px;font-weight:700;font-size:15px}.seg [aria-pressed=true]{background:#161616;color:#fff}
+.wrap{flex:1;min-height:0;display:flex;justify-content:center}
+.stage{width:100%;height:100%;container-type:size;position:relative;overflow:hidden}
+@media(min-width:760px){
+ body{flex-direction:row;background:#e9e9e7}
+ .nav{width:min(38vw,400px);border:0;padding:32px 28px;align-content:start;gap:18px;overflow:auto}
+ .nav h1{font-size:34px;line-height:1.05}.nav p{font-size:16px}.nav header{order:-1}
+ .pick{grid-template-columns:1fr}.pick button{text-align:left;padding:0 16px;height:50px}.pick button span{display:inline;margin-left:10px}
+ .wrap{align-items:center;padding:20px}.stage{max-width:400px;max-height:844px;border-radius:44px;box-shadow:0 0 0 10px #161616,0 24px 50px #0004}
+}
+/* Bausteine */
+.app{position:absolute;inset:0;overflow:hidden auto;background:var(--bg);color:var(--ink);font-family:var(--body);scrollbar-width:none;--lab:var(--body);--halo:var(--bg);--r:999px;--dw:400}
+.app::-webkit-scrollbar{display:none}
+.app h2,.app h3{font-family:var(--disp);font-weight:var(--dw);margin:0;line-height:1.05;text-wrap:balance}.app p{margin:0}
+.hero{position:relative;min-height:100cqh;display:flex;flex-direction:column;align-items:center;text-align:center;overflow:hidden;padding:18px 20px 22px}.hero>*{position:relative}
+.logo{display:block;aspect-ratio:614/664;background:currentColor;-webkit-mask:var(--lg) center/contain no-repeat;mask:var(--lg) center/contain no-repeat;width:80px;flex:none}
+.date{font-size:16px;z-index:4}.date b{display:block;font-family:var(--disp);font-weight:var(--dw);font-size:var(--ds,clamp(26px,8.4cqw,35px));line-height:1.1}
+.cta{display:block;width:100%;min-height:56px;border-radius:var(--r);background:var(--acc);color:var(--on);font-weight:700;font-size:18px;padding:10px 20px;transition:transform .15s}.cta:active{transform:scale(.97)}
+.cta .l{float:left}.cta .p{float:right}
+.foot{display:flex;gap:14px;align-items:center;width:100%;margin-top:auto;z-index:5}
+.about{padding:48px 24px;display:grid;gap:14px;background:var(--bg2);color:var(--ink2)}.about h3{font-size:34px}.about .sig{font:700 36px/1 Caveat,cursive}
+.pz{position:relative;aspect-ratio:1;pointer-events:none;flex:none}
+.pz>img{position:absolute;inset:0;width:100%;height:100%}.pz .dk{opacity:0;transition:opacity .5s}.pz.baked .dk{opacity:1}.pz.baked .rw{opacity:0;transition:opacity .1s .5s}
+.pz.sh::before{content:"";position:absolute;inset:3%;border-radius:50%;box-shadow:0 5cqw 9cqw var(--shc,#0007)}
+.top{position:absolute;inset:0}.top img{position:absolute;height:auto}
+.spin{animation:sp 120s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}
+.deko{position:absolute!important;pointer-events:none;animation:fo 6s ease-in-out infinite alternate;rotate:var(--a,0deg)}@keyframes fo{to{transform:translateY(-14px) rotate(9deg)}}
+/* Belegen */
+.build{min-height:100cqh;display:flex;flex-direction:column;align-items:center;padding:14px 16px 16px;gap:10px;position:relative;overflow:hidden}
+.build h2{font-size:clamp(29px,9.6cqw,40px);text-align:center}
+.plate{position:relative;width:calc(100% + 32px);flex:1;min-height:min(58cqw,38cqh);display:grid;place-items:center}
+.plate .pz{width:min(56cqw,41cqh);z-index:5}
+.hint{font-size:15px;font-weight:700;text-align:center}
+.tops{position:relative;width:100%;display:flex;flex-wrap:wrap;justify-content:center;gap:8px 6px}
+.t{width:calc((100% - 24px)/5);display:grid;justify-items:center;gap:4px;font:700 14px/1.1 "Archivo Narrow",Archivo,sans-serif;white-space:nowrap}
+.t i{position:relative;display:grid;place-items:center;width:54px;height:54px;border-radius:50%;background:var(--chip);border:1.5px solid var(--line);transition:.2s}
+.t img{max-width:44px;max-height:44px;display:block}
+.t[aria-pressed=true] i{background:var(--sel,var(--chip));border-color:var(--ok);box-shadow:0 0 0 2px var(--ok)}
+.t[aria-pressed=true] i::after{content:"";position:absolute;right:-7px;top:-6px;width:22px;height:22px;border-radius:50%;background:var(--ok) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 22'%3E%3Cpath d='M6 11.5l3.4 3.4L16 7.8' fill='none' stroke='%23fff' stroke-width='2.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
+.arr{position:absolute;inset:0;width:100%;height:100%;z-index:6;pointer-events:none;overflow:visible}
+.arr path{fill:none;stroke-linecap:round;stroke-linejoin:round}.arr .h{stroke:var(--halo);stroke-width:calc(var(--aw,1.8px) + 3px);opacity:.55}.arr .f{stroke:var(--arr,var(--ink));stroke-width:var(--aw,1.8px)}
+.arr .new path{stroke-dasharray:1;stroke-dashoffset:1;animation:dr .55s .62s ease-out forwards}.arr .new .tip{animation-delay:1.1s;animation-duration:.18s}@keyframes dr{to{stroke-dashoffset:0}}
+.lb{position:absolute;z-index:7;font:var(--lf);color:var(--lc,var(--ink));white-space:nowrap;min-height:44px;display:flex;align-items:center;transform:translateY(-50%);letter-spacing:var(--ls,0)}
+.lb.new{animation:pop .35s .45s cubic-bezier(.3,1.6,.5,1) both}@keyframes pop{from{opacity:0;transform:translateY(-50%) scale(.5)}}
+.lb.L{left:8px;text-align:left}.lb.R{right:8px;text-align:right}
+.arr .h{opacity:.6}
+/* Kreisel */
+.big{font:400 min(47cqw,33cqh)/.95 Anton,Impact,sans-serif;margin:6px -20px 0;text-transform:uppercase;color:var(--big,var(--ink))}
+.rad{width:100cqw;height:min(92cqw,42cqh);margin:-13.5cqh -20px 0;touch-action:pan-y;cursor:grab;z-index:3;user-select:none;-webkit-user-select:none}.rad:active{cursor:grabbing}
+.rad span{position:absolute;left:50%;top:0;height:100%;aspect-ratio:1;margin-left:calc(min(92cqw,42cqh)*-.5);will-change:transform;pointer-events:none}.rad span::before{content:"";position:absolute;inset:4%;border-radius:50%;box-shadow:0 4cqw 8cqw var(--shc)}.rad img{position:absolute;inset:0;width:100%;height:100%;will-change:transform}
+.sort{display:flex;justify-content:center;gap:2px;margin:2px -14px 4px;z-index:5}
+.sort button{min-height:44px;padding:0 9px;font:400 17px/1 Anton,Impact,sans-serif;text-transform:uppercase;letter-spacing:.02em;opacity:.62;position:relative}
+.sort button::after{content:"";position:absolute;left:9px;right:9px;bottom:5px;height:3px;background:currentColor;transform:scaleX(0);transition:transform .3s}
+.sort [aria-pressed=true]{opacity:1}.sort [aria-pressed=true]::after{transform:none}
+/* Backen: 1 Ofen, 2 im Ofen, 3 fertig */
+.scene{position:absolute;left:50%;bottom:0;width:max(100cqw,56.25cqh);aspect-ratio:756/1344;translate:-50% 0;overflow:hidden}
+.scene>.of{position:absolute;inset:0;width:100%;height:100%}
+.glow{position:absolute;left:14%;top:57%;width:72%;height:18%;background:radial-gradient(closest-side,#ff6a22,#ff5a1f00);mix-blend-mode:screen;animation:gl 1.5s both}@keyframes gl{from{opacity:.1}to{opacity:1}}
+.scene .pz{position:absolute;left:29.5%;top:69.4%;width:41%;translate:0 -50%;transform:scaleY(.23);animation:sl .8s .15s cubic-bezier(.2,.8,.3,1) both}@keyframes sl{from{transform:translateY(46cqw) scale(1.9) scaleY(.36);opacity:0}30%{opacity:1}}
+.bake{position:absolute;inset:0;z-index:30;overflow:hidden;background:#090403;animation:in .35s both}@keyframes in{from{opacity:0}}
+.cam{position:absolute;inset:0;transform-origin:50% calc(100cqh - 31.5% * 1);animation:cam 1.75s .1s cubic-bezier(.6,0,.75,.4) both}@keyframes cam{to{transform:scale(3.1)}}
+.inn{position:absolute;inset:0;opacity:0;transition:opacity .45s;background:#050201}.inn.on{opacity:1}
+.inn canvas{position:absolute;inset:0;width:100%;height:100%}
+.inn video{position:absolute;left:-6%;top:-4%;width:112%;height:72%;object-fit:cover;object-position:50% 100%;filter:sepia(.25) hue-rotate(-14deg) saturate(1.45) brightness(.86);animation:vz 3.6s ease-out both}@keyframes vz{from{transform:scale(1.18)}}
+.hz{position:absolute;inset:0;background:radial-gradient(75% 34% at 50% 64%,#ff7a2a8c,#ff5a1f00),linear-gradient(#0a0302b0,#0a030200 30%);mix-blend-mode:screen}
+.stone{position:absolute;left:-40%;right:-40%;top:62%;bottom:-10%;background:radial-gradient(60% 75% at 50% 4%,#ffb469,#c06a34 36%,#6e2f15 68%,#2c0e05);-webkit-mask:linear-gradient(#0000,#000 12%);mask:linear-gradient(#0000,#000 12%)}
+.til{position:absolute;left:50%;top:71%;width:min(94cqw,58cqh);aspect-ratio:1;translate:-50% -50%;transform:perspective(900px) rotateX(57deg);animation:ti 3.6s ease-out both}@keyframes ti{from{transform:perspective(900px) rotateX(63deg) scale(.86)}}
+.til::before{content:"";position:absolute;inset:1%;border-radius:50%;box-shadow:0 26px 40px 6px #1a0500}
+.til .pz{width:100%;animation:tu 3.6s cubic-bezier(.3,.1,.5,1) both}@keyframes tu{from{transform:rotate(-70deg)}to{transform:rotate(25deg)}}
+.lit{position:absolute;inset:1%;border-radius:50%;background:linear-gradient(#ffb45a 0,#ff7a2a80 26%,#0000 58%);mix-blend-mode:soft-light}
+.dim{position:absolute;inset:1%;border-radius:50%;background:linear-gradient(#0000 45%,#1c0500a6)}
+.pz .bk{transition:opacity 1.9s ease-in-out}.slow .dk{transition:opacity 1.9s ease-in-out}.pz.slow.baked .rw{opacity:1;transition:none}
+.fin{position:absolute;inset:0;background:radial-gradient(circle at 50% 50%,var(--b1),var(--b2));clip-path:circle(0 at 50% 68%)}.fin.on{clip-path:circle(150% at 50% 68%);transition:clip-path .75s cubic-bezier(.5,0,.2,1)}
+.fin .pz{position:absolute;left:50%;top:54%;width:min(92cqw,60cqh);translate:-50% -50%;transform:scale(.7) rotate(-24deg)}.fin.on .pz{transform:none;transition:transform 1.1s cubic-bezier(.2,1.25,.35,1)}
+.fin p{position:absolute;left:0;right:0;top:7cqh;text-align:center;font:400 min(24cqw,15cqh)/1 Anton,Impact,sans-serif;text-transform:uppercase;color:var(--big,var(--ink))}
+.dampf{position:absolute;left:var(--x);top:46%;width:46cqw;height:46cqw;margin:-23cqw;border-radius:50%;background:radial-gradient(closest-side,#ffffff59,#fff0);animation:da 2.4s var(--dl) ease-out infinite both}@keyframes da{from{transform:translateY(10cqh) scale(.4);opacity:0}35%{opacity:.8}to{transform:translateY(-30cqh) scale(1.5,1.9) rotate(30deg);opacity:0}}
+/* Code */
+.code{min-height:100cqh;padding:22px 20px;display:grid;align-content:center;gap:16px;text-align:center;position:relative}.code h2{font-size:32px}
+.tick{background:var(--card);color:var(--cink);border-radius:var(--tr,20px);padding:16px 18px 18px}
+.num{font-family:var(--disp);font-weight:var(--dw);font-size:min(44cqw,25cqh);line-height:1;color:var(--num);font-variant-numeric:lining-nums}
+.ord{display:flex;align-items:center;gap:14px;text-align:left;border-top:1.5px dashed currentColor;padding-top:14px;margin-top:10px;font-size:15px}.ord .pz{width:104px}
+.shot{font-weight:700;font-size:17px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}.two button{min-height:48px;border:1.5px solid currentColor;border-radius:var(--r);font-weight:700;font-size:15px}
+.app{--disp:Anton,Impact,sans-serif;--body:Archivo,sans-serif;--lf:700 20px/1 Caveat,cursive;--r:0px;--tr:0px;--bg:var(--b2);--halo:var(--b2)}
+.app h2,.app h3,.date b{text-transform:uppercase}
+.hero,.build,.code{background:radial-gradient(circle at 50% 45%,var(--b1),var(--b2))}
+/* 1 Nachtblau */
+.d1{--b1:#1d3d73;--b2:#0f2347;--ink:#fdf1de;--acc:#e23c22;--on:#fff;--chip:#fdf1de;--line:#fdf1de;--ok:#e23c22;--card:#fdf1de;--cink:#12294f;--num:#d2341c;--bg2:#fdf1de;--ink2:#12294f;--shc:#040c1cc0}
+/* 2 Safran */
+.d2{--b1:#f7bd3a;--b2:#e79f16;--ink:#5a130a;--big:#b3230f;--acc:#8f1a0d;--on:#fff3df;--chip:#fff3df;--line:#fff3df;--ok:#8f1a0d;--card:#fff3df;--cink:#5a130a;--num:#b3230f;--bg2:#8f1a0d;--ink2:#fff3df;--shc:#7a3d0099;--halo:#ffe3a0}
+/* 3 Tannengruen */
+.d3{--b1:#1c6445;--b2:#0c3b27;--ink:#fdf1de;--acc:#fdf1de;--on:#0c3b27;--chip:#fdf1de;--line:#fdf1de;--ok:#e2492c;--card:#fdf1de;--cink:#0f4a31;--num:#cf361d;--bg2:#fdf1de;--ink2:#0f4a31;--shc:#021a0fb0}
+/* 4 Rose */
+.d4{--b1:#f9c6b8;--b2:#f0a494;--ink:#6d0f14;--big:#c4231d;--acc:#6d0f14;--on:#ffeee6;--chip:#fff1ea;--line:#fff1ea;--ok:#6d0f14;--card:#fff1ea;--cink:#6d0f14;--num:#c4231d;--bg2:#6d0f14;--ink2:#ffe4da;--shc:#8a2c2499;--halo:#ffe0d6}
+/* 5 Aubergine */
+.d5{--b1:#64203f;--b2:#350c22;--ink:#ffd9c9;--big:#ff8d6b;--acc:#ff8d6b;--on:#350c22;--chip:#ffe6da;--line:#ffe6da;--ok:#e8502e;--card:#ffe6da;--cink:#4a1230;--num:#c93a24;--bg2:#ff8d6b;--ink2:#350c22;--shc:#14020cc0}
+/* 6 Creme */
+.d6{--b1:#fbf2df;--b2:#eedfc2;--ink:#2a1a12;--big:#c62a18;--acc:#c62a18;--on:#fff;--chip:#fff;--line:#dccaa6;--ok:#1f6b38;--card:#c62a18;--cink:#fff3df;--num:#fff3df;--bg2:#c62a18;--ink2:#fff3df;--shc:#7a552b80}
+@media(prefers-reduced-motion:reduce){*{animation-duration:.01s!important;animation-delay:0s!important;animation-iteration-count:1!important;transition:none!important}}
+</style></head><body>
+<nav class="nav" aria-label="Designauswahl"><div class="pick" id="pick"></div>
+<header><h1 id="nm"></h1><p id="ds"></p></header>
+<div class="seg" id="seg"></div></nav>
+<main class="wrap"><div class="stage" id="stage"></div></main>
+<script id="bilder" type="application/json">BILDDATEN</script>
+<script>{
+const I={};for(const[n,[t,b]]of Object.entries(JSON.parse(document.getElementById("bilder").textContent))){const x=atob(b),u=new Uint8Array(x.length);for(let i=0;i<x.length;i++)u[i]=x.charCodeAt(i);I[n]=URL.createObjectURL(new Blob([u],{type:t}))}
+// Name, Anzahl Stücke, Breite eines Stücks (Pizza = 400)
+const G={kaese:['Fior di Latte',8,80],schinken:['Schinken',5,88],salami:['Salami',7,84],pilze:['Champignons',6,72],zwiebeln:['Zwiebeln',6,64],oliven:['Oliven',9,38],rucola:['Rucola',7,46],parmesan:['Parmesan',7,50],basilikum:['Basilikum',5,56]};
+const R=Math.random,K=Object.keys(G),calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+let seed=11;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+// Verteilung: jedes Stück sucht sich den freiesten Platz, damit jede Zutat sichtbar bleibt
+const POS={},all=[];for(let i=0;i<9;i++)for(const k of K){const own=POS[k]??=[];if(i>=G[k][1])continue;let b,bs=-1;
+ for(let c=0;c<260;c++){const a=rnd()*6.2832,r=122*Math.sqrt(rnd()),q=[200+r*Math.cos(a),200+r*Math.sin(a)],m=(l,f)=>l.reduce((v,z)=>Math.min(v,Math.hypot(z[0]-q[0],z[1]-q[1])*f),99),s=Math.min(m(all,1),m(own,.45));if(s>bs){bs=s;b=q}}
+ b.push(rnd()*360|0);own.push(b);all.push(b)}
+const pos=k=>POS[k],src=(k,i,b)=>I[k+i%4+(b?'b':'')];
+const pc=(k,p,i,b)=>`<img alt="" src="${src(k,i,b)}" style="width:${G[k][2]/4}%;left:${p[0]/4}%;top:${p[1]/4}%;transform:translate(-50%,-50%) rotate(${p[2]}deg)">`;
+const tops=(s,b)=>`<div class="top">${K.map(k=>`<div data-k="${k}">${s.includes(k)?pos(k).map((p,i)=>pc(k,p,i,b)).join(''):''}</div>`).join('')}</div>`;
+const pizza=(s,b,c='sh')=>`<div class="pz ${c} ${b?'baked':''}"><img class="rw" alt="" src="${I.teig}"><img class="dk" alt="" src="${I.teigb}">${tops(s,b)}</div>`;
+const logo='<span class="logo" role="img" aria-label="In Crust We Trust, Hof-Pizza by Dani"></span>';
+const date='<div class="date">Nächster Pizza-Abend<b>Donnerstag, 31. Dezember</b>Abholung 17 bis 21 Uhr</div>';
+const cta='<button class="cta" data-go="1">Pizza bauen</button>',foot=`<div class="foot">${logo}${cta}</div>`;
+const deko=(k,st)=>`<img class="deko" alt="" src="${I[k]}" style="${st}">`;
+const scene=p=>`<div class="scene"><img class="of" alt="Pizzaofen im Hof bei Nacht" src="${I.ofen}">${p}<div class="glow"></div></div>`;
+const P=[['Salami','salami'],['Schinken','schinken'],['Mozzarella','mozzarella'],['Diavolo','diavolo']];
+const hero=()=>`${date}<div class="big" aria-hidden="true">Pizza</div><div class="rad" id="rad" aria-label="Pizza-Ideen, zum Drehen wischen">${P.map(p=>`<span><img alt="Pizza ${p[0]}" src="${I['p-'+p[1]]}" draggable="false"></span>`).join('')}</div>${deko('basilikum0','width:70px;top:24%;left:2%;--a:-50deg;z-index:4')}<div class="sort" id="sort">${P.map((p,i)=>`<button data-p="${i}">${p[0]}</button>`).join('')}</div>${foot}`;
+const D=[
+['Nachtblau','Tiefes Blau, Creme und ein tomatenroter Knopf.','#0f2347','#fdf1de',hero,'swing'],
+['Safran','Warmes Gelb mit roter Schrift. Laut und sonnig.','#f0ab22','#8f1a0d',hero,'swing'],
+['Tannengrün','Satt und edel, passt zu Basilikum und Hof.','#0f4a31','#fdf1de',hero,'swing'],
+['Rosé','Zartes Rosa mit Kirschrot. Modern und frech.','#f4b3a4','#6d0f14',hero,'swing'],
+['Aubergine','Dunkles Weinrot mit leuchtendem Koralle.','#4a1230','#ff8d6b',hero,'swing'],
+['Creme','Hell und ruhig, das Rot steckt in der Schrift.','#f3e7cd','#c62a18',hero,'swing']];
+const about='<section class="about"><h3>Ein Ofen, ein Hof, ein paar Freunde.</h3><p>Ich backe neapolitanische Pizza: 48 Stunden gereifter Teig, luftiger Rand, Tomaten aus San Marzano. Jede belege ich von Hand und backe sie einzeln, wenn du kommst.</p><p>Eine Größe, eine Soße. Was drauf kommt, entscheidest du.</p><span class="sig">Dani</span></section>';
+let d=0,s=0,sel=[],slot={},busy=0,timer=[];const $=i=>document.getElementById(i),st=$('stage');
+const names=()=>sel.length?K.filter(k=>sel.includes(k)).map(k=>G[k][0]).join(', '):'Nur Tomatensoße';
+const count=()=>{const h=$('hint');if(h)h.textContent=sel.length?`${sel.length} von 8 Zutaten`:'Tipp auf eine Zutat'};
+const views=[()=>`<section class="hero">${D[d][4]()}</section>${about}`,
+()=>`<section class="build"><h2>Bau deine Pizza</h2><div class="plate" id="plate">${pizza(sel,0)}<svg class="arr" id="arr" aria-hidden="true"></svg></div><p class="hint" id="hint" aria-live="polite"></p><div class="tops">${K.map(k=>`<button class="t" data-k="${k}" aria-pressed="${sel.includes(k)}"><i><img alt="" src="${I[k+0]}"></i><span>${G[k][0]}</span></button>`).join('')}</div><button class="cta" id="bake"><span class="l">Ab in den Ofen</span><span class="p">5,00 €</span></button></section>`,
+()=>`<section class="code"><h2>Deine Pizza ist bestellt</h2><div class="tick"><p>Dein Abholcode</p><div class="num">47</div><p><b>Donnerstag, 31. Dezember, 18:30 Uhr</b></p><div class="ord">${pizza(sel,1,'')}<div><b>Deine Pizza, 5,00 €</b><br>${names()}</div></div></div><p class="shot">Mach jetzt einen Screenshot! Mit deinem Namen und der 47 kommst du jederzeit wieder zu deiner Bestellung.</p><div class="two"><button data-go="1">Ändern</button><button data-x>Stornieren</button></div></section>`];
+/* Pfeile: jede Zutat behält ihren Platz links/rechts, der Pfeil zielt auf ein sichtbares Stück */
+const ROW=[1,1,2,2,0,0,3,3];
+const arrows=fresh=>{const pl=$('plate');if(!pl)return;pl.querySelectorAll('.lb').forEach(e=>e.remove());
+ const W=pl.clientWidth,H=pl.clientHeight,P=pl.querySelector('.pz').offsetWidth,ox=(W-P)/2,oy=(H-P)/2,kind=D[d][5];
+ const ord=K.filter(k=>sel.includes(k)),pts=ord.map(k=>pos(k).map(p=>[ox+p[0]/400*P,oy+p[1]/400*P]));let out='';
+ // pro Seite die beste Kombination: gut sichtbares Stück, kurzer Weg, keine Kreuzung
+ const goal={};for(const q of [0,1]){const ks=sel.filter(k=>slot[k]%2===q).sort((a,b)=>ROW[slot[a]]-ROW[slot[b]]);
+  const opts=ks.map(k=>{const li=ord.indexOf(k),want=H/2+(ROW[slot[k]]-1.5)*P*.19;return pts[li].map(p=>{const dx=q?W-p[0]:p[0];let c=Math.abs(p[1]-want)*1.3+dx*.5+(dx>W*.47?130:0)+(dx>W*.54?300:0);
+   pts.forEach((o,i)=>{if(i>li)for(const z of o){const e=Math.hypot(z[0]-p[0],z[1]-p[1]);c+=e<P*.05?260:e<P*.066?90:e<P*.08?15:0}});return{p,c,dx}}).sort((a,b)=>a.c-b.c)});
+  let bs=1e9,best=[];const go=(i,c,ch)=>{if(c>=bs)return;if(i===ks.length){bs=c;best=ch;return}for(const o of opts[i]){let x=o.c;for(const u of ch){const g=o.p[1]-u.p[1];x+=g<P*.02?300:g<P*.08?60:0}go(i+1,c+x,[...ch,o])}};go(0,0,[]);ks.forEach((k,i)=>goal[k]=best[i].p)}
+ // von oben nach unten zeichnen
+ for(const k of [...sel].sort((a,b)=>ROW[slot[a]]-ROW[slot[b]])){
+  const n=slot[k],q=n%2,m=q?-1:1,row=ROW[n],ly=H/2+(row-1.5)*Math.min(H,P*1.12)*.27,l=document.createElement('button');
+  l.className=`lb ${q?'R':'L'} ${k===fresh?'new':''}`;l.dataset.rm=k;l.textContent=G[k][0];l.setAttribute('aria-label',G[k][0]+' entfernen');l.style.top=ly+'px';pl.append(l);
+  const best=goal[k];
+  const lw=l.offsetWidth+12,x0=q?W-lw:lw,y0=ly,[tx,ty]=best,b=(row<2?-1:1)*P*(kind==='arc'?.06:.13),dx=tx-x0,
+   c1=[x0+dx*.35,y0+b],c2=[tx-dx*(kind==='arc'?.35:.12),ty+b*(kind==='arc'?.3:1.15)];
+  let vx=tx-c2[0],vy=ty-c2[1];const v=Math.hypot(vx,vy)||1;vx/=v;vy/=v;const x1=tx-vx*P*.02,y1=ty-vy*P*.02,a=Math.atan2(vy,vx),w=g=>`${x1-8*Math.cos(a+g)} ${y1-8*Math.sin(a+g)}`;
+  const body=`M${x0} ${y0}C${c1} ${c2} ${x1} ${y1}`,tip=kind==='ring'?`M${x1-4} ${y1}a4 4 0 1 1 8 0a4 4 0 1 1 -8 0`:`M${w(.55)}L${x1} ${y1}L${w(-.55)}`;
+  out+=`<g class="${k===fresh?'new':''}">${['h','f'].map(c=>`<path pathLength="1" class="${c}" d="${body}"/><path pathLength="1" class="${c} tip" d="${tip}"/>`).join('')}</g>`}
+ $('arr').innerHTML=out};
+const draw=()=>{timer.forEach(clearTimeout);timer=[];busy=0;st.innerHTML=`<div class="app d${d+1}">${views[s]()}</div>`;count();arrows();kreisel();
+ $('nm').textContent=`${d+1}. ${D[d][0]}`;$('ds').textContent=D[d][1];
+ [...$('pick').children].forEach((b,i)=>b.setAttribute('aria-pressed',i===d));[...$('seg').children].forEach((b,i)=>b.setAttribute('aria-pressed',i===s))};
+$('pick').innerHTML=D.map((x,i)=>`<button data-d="${i}" style="--a:${x[2]};--b:${x[3]}" aria-label="Design ${i+1}: ${x[0]}">${i+1}<span>${x[0]}</span></button>`).join('');
+$('seg').innerHTML=['Start','Belegen','Code'].map((x,i)=>`<button data-go="${i}">${x}</button>`).join('');
+const toggle=b=>{const k=b.dataset.k,on=!sel.includes(k),box=st.querySelector('.plate .top'),g=box.querySelector(`[data-k=${k}]`);
+ if(on&&sel.length>=8){$('hint').textContent='8 Zutaten sind das Maximum';return}
+ sel=on?[...sel,k]:sel.filter(x=>x!==k);b.setAttribute('aria-pressed',on);count();
+ if(on){const u=sel.filter(x=>x!==k).map(x=>slot[x]);slot[k]=[0,1,2,3,4,5,6,7].find(n=>!u.includes(n))}else delete slot[k];
+ const r=box.getBoundingClientRect(),q=b.querySelector('i').getBoundingClientRect(),X=q.left+q.width/2-r.left,Y=q.top+q.height/2-r.top,f=r.width/400;
+ const at=(x,y,a,z)=>`translate(-50%,-50%) translate(${x}px,${y}px) rotate(${a}deg) scale(${z})`;
+ if(on){g.innerHTML=pos(k).map((p,i)=>pc(k,p,i,0)).join('');if(!calm)[...g.children].forEach((e,i)=>{const p=pos(k)[i],dx=X-p[0]*f,dy=Y-p[1]*f;
+  e.animate([{transform:at(dx,dy,p[2]-200,.5),opacity:0},{opacity:1,offset:.12},{transform:at(dx*.4,dy*.3-46,p[2]-60,1.6),offset:.6,easing:'ease-in'},{transform:at(0,0,p[2],.9),offset:.88},{transform:at(0,0,p[2],1)}],{duration:640,delay:i*60,fill:'backwards',easing:'ease-out'})})}
+ else[...g.children].forEach((e,i)=>{if(calm)return e.remove();const p=pos(k)[i];e.animate([{transform:at(0,0,p[2],1)},{transform:at(X-p[0]*f,Y-p[1]*f,p[2]+180,.4),opacity:0}],{duration:320,delay:i*20,fill:'forwards',easing:'ease-in'}).onfinish=()=>e.remove()});
+ arrows(on?k:null)};
+/* Kreisel: vier Pizzen auf einer Drehscheibe, per Wischen, Tippen oder von allein */
+let kPos=0,kRaf=0;
+const kreisel=()=>{cancelAnimationFrame(kRaf);const el=$('rad');if(!el)return;const im=[...el.children],n=im.length,tabs=[...$('sort').children];
+ let pos=kPos,ziel=Math.round(pos),v=0,zug=null,ruhe=performance.now()+3200,letzt=0;
+ const mal=()=>{const w=el.clientWidth;im.forEach((e,i)=>{let o=((i-pos)%n+n)%n;if(o>n/2)o-=n;const a=Math.abs(o),t=o*1.05,ph=el.clientHeight;
+   e.style.transform=`translate(${Math.sin(t)*(w*.5+ph*.2)/.867}px,${(1-Math.cos(t))*ph*.42}px) scale(${1-Math.min(a,2)*.32})`;e.firstChild.style.transform=`rotate(${o*150+pos*4}deg)`;e.style.zIndex=20-Math.round(a*8);e.style.opacity=a>1.45?Math.max(0,1-(a-1.45)*4):1});
+  const c=((Math.round(pos)%n)+n)%n;tabs.forEach((b,i)=>b.setAttribute('aria-pressed',i===c));kPos=pos};
+ const tick=t=>{const dt=Math.min(.04,(t-(letzt||t))/1000);letzt=t;
+  if(!zug){if(!calm&&t>ruhe){ziel++;ruhe=t+3600}v+=((ziel-pos)*58-v*11.5)*dt;pos+=v*dt;if(Math.abs(ziel-pos)+Math.abs(v)<.0006){pos=ziel;v=0}}
+  mal();kRaf=requestAnimationFrame(tick)};
+ el.onpointerdown=e=>{zug={x:e.clientX,p:pos,t:e.timeStamp,lx:e.clientX,v:0};try{el.setPointerCapture(e.pointerId)}catch{}};
+ el.onpointermove=e=>{if(!zug)return;const w=el.clientWidth*.66,dt=Math.max(1,e.timeStamp-zug.t);zug.v=.6*zug.v+.4*(-(e.clientX-zug.lx)/w/dt*1000);zug.lx=e.clientX;zug.t=e.timeStamp;pos=zug.p-(e.clientX-zug.x)/w};
+ el.onpointerup=el.onpointercancel=()=>{if(!zug)return;v=Math.max(-7,Math.min(7,zug.v));const s0=Math.round(zug.p);ziel=Math.max(s0-1,Math.min(s0+1,Math.round(pos+v*.22)));zug=null;ruhe=performance.now()+9000};
+ $('sort').onclick=e=>{const b=e.target.closest('button');if(!b)return;let o=((+b.dataset.p-ziel)%n+n)%n;if(o>n/2)o-=n;ziel+=o;ruhe=performance.now()+9000};
+ mal();kRaf=requestAnimationFrame(tick)};
+const bake=()=>{busy=1;const a=st.firstChild;a.scrollTop=0;a.style.overflow='hidden';const o=document.createElement('div');o.className='bake';
+ const doppelt=`<div class="pz slow"><img class="rw" alt="" src="${I.teig}"><img class="dk" alt="" src="${I.teigb}">${tops(sel,0)}<div class="bk" style="position:absolute;inset:0;opacity:0">${tops(sel,1)}</div></div>`;
+ o.innerHTML=`<div class="cam">${scene(pizza(sel,0,''))}</div><div class="inn"><video id="fv" muted playsinline preload="auto"><source src="${I.feuer}" type="video/mp4"><source src="${I.feuerw}" type="video/webm"></video><div class="hz"></div><div class="stone"></div><div class="til">${doppelt}<div class="dim"></div><div class="lit"></div></div><canvas id="gc"></canvas></div><div class="fin"><p>Fertig</p>${pizza(sel,1)}<span class="dampf" style="--x:36%;--dl:.3s"></span><span class="dampf" style="--x:62%;--dl:.9s"></span><span class="dampf" style="--x:49%;--dl:1.5s"></span></div>`;a.append(o);
+ const q=x=>o.querySelector(x),inn=q('.inn'),gc=q('#gc'),x=gc.getContext('2d'),lit=q('.lit');const fv=q('#fv');fv.muted=true;fv.loop=true;fv.play().catch(()=>{});
+ const F=[...Array(70)].map(()=>({x:R(),y:R()*1.2,s:.12+R()**2*.5,z:R(),w:R()*6}));const t0=performance.now();let l=t0;
+ const loop=t=>{if(!o.isConnected)return;const z=(t-t0)/1000,dt=Math.min(.05,(t-l)/1000);l=t;
+  if(z>1.1&&z<6){lit.style.opacity=.75+.25*Math.sin(z*11)*Math.sin(z*7.3);
+   const w=gc.clientWidth,hh=gc.clientHeight,dp=Math.min(devicePixelRatio||1,2);if(gc.width!==(w*dp|0)){gc.width=w*dp;gc.height=hh*dp}x.setTransform(dp,0,0,dp,0,0);x.clearRect(0,0,w,hh);x.globalCompositeOperation='lighter';
+   for(const p of F){p.y-=p.s*dt*(1+p.z);if(p.y<-.05){p.y=.75+R()*.3;p.x=R()}const nah=p.z>.93,X=(p.x+Math.sin(z*1.7+p.w)*.03*(1+p.z))*w,Y=p.y*hh,s=nah?15:1+p.z*1.5,al=(nah?.2:.95)*Math.min(1,p.y*2.2)*(.6+.4*Math.sin(z*14+p.w));
+    if(nah){const g=x.createRadialGradient(X,Y,0,X,Y,s);g.addColorStop(0,`rgba(255,150,60,${al})`);g.addColorStop(.7,`rgba(255,110,30,${al*.7})`);g.addColorStop(1,'rgba(255,90,20,0)');x.fillStyle=g;x.fillRect(X-s,Y-s,2*s,2*s)}
+    else{x.strokeStyle=`rgba(255,${170+p.z*60|0},90,${al})`;x.lineWidth=s;x.lineCap='round';x.beginPath();x.moveTo(X,Y);x.lineTo(X+Math.sin(z*2+p.w)*2,Y+3+p.s*12);x.stroke()}}}
+  requestAnimationFrame(loop)};requestAnimationFrame(loop);
+ const go=(fn,t)=>timer.push(setTimeout(fn,calm?t/3:t));
+ go(()=>{fv.currentTime=0;inn.classList.add('on')},1350);go(()=>{q('.til').style.animation='none';q('.til').offsetWidth;q('.til').style.animation='';q('.slow').style.animation='none';q('.slow').offsetWidth;q('.slow').style.animation='';},1340);
+ go(()=>{q('.slow').classList.add('baked');q('.bk').style.opacity=1},2000);
+ go(()=>q('.fin').classList.add('on'),4500);go(()=>{s=2;draw()},7100)};
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.d){d=+b.dataset.d;draw()}else if(b.dataset.go){s=+b.dataset.go;draw()}
+ else if(b.dataset.p)return;else if('x' in b.dataset){sel=[];slot={};s=0;draw()}else if(busy)return;else if(b.dataset.rm)toggle(st.querySelector(`.t[data-k=${b.dataset.rm}]`));else if(b.dataset.k)toggle(b);else if(b.id==='bake')bake()});
+document.addEventListener('keydown',e=>{const n={ArrowRight:1,ArrowLeft:5}[e.key];if(n){d=(d+n)%6;draw()}});
+addEventListener('resize',()=>arrows());document.fonts?.ready.then(()=>arrows());
+draw();
+}</script></body></html>
