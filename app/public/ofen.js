@@ -50,7 +50,7 @@ export async function backen(pizza, karte, flaschen = []) {
   const funken = Array.from({ length: 60 }, () => ({ x: Math.random(), y: Math.random(), s: .35 + Math.random() * .9, w: Math.random() * 6, g: .8 + Math.random() * 1.6 }));
   const mitte = H * (fl.length ? .5 : .53), endD = fl.length ? Math.min(W * .76, H * .47) : Math.min(W * .9, H * .56), t0 = performance.now(); let schluss, vorbei = false; const ende = new Promise(ok => schluss = ok);
   // Getränke: zwei große Flaschen neben der Pizza, weitere kleiner davor
-  const dazu = fl.map((b, i) => { const e = b.cloneNode(), r = b.naturalWidth / b.naturalHeight, gross = i < 2, h = Math.min(H * (gross ? .44 : .23), (gross ? W * .27 : W * .16) / r), w = h * r, s = i ? -1 : 1, n = fl.length - 2; e.className = 'flasche'; e.alt = '';
+  const dazu = fl.map((b, i) => { const e = b.cloneNode(), r = b.naturalWidth / b.naturalHeight, gross = i < 2, h = Math.min(H * (gross ? .44 : .23), (r > 1 ? (gross ? Math.min(W * .36, H * .3) : Math.min(W * .22, H * .2)) : gross ? W * .27 : W * .16) / r), w = h * r, s = i ? -1 : 1, n = fl.length - 2; e.className = 'flasche'; e.alt = '';
     const x = gross ? Math.min(W / 2 - w / 2 - 6, endD * .5 + w * .12) * s : (i - 2 - (n - 1) / 2) * W * .16; e.style.cssText = `width:${w}px;height:${h}px;left:${W / 2 + x - w / 2}px;top:${H * .95 - h}px`; o.insertBefore(e, q('.fu')); return { e, s: gross ? s : 0, i }; });
   // Im Ofen läuft die Szene langsamer, damit man dem Rand beim Aufgehen zusehen kann
   const L0 = 1.02, L1 = 1.62, LANG = 1.75, szene = z => z < L0 ? z : z < L0 + LANG ? L0 + (z - L0) / LANG * (L1 - L0) : z - LANG + L1 - L0;

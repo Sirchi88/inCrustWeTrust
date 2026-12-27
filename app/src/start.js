@@ -35,7 +35,7 @@ export const GETRAENKE = [
   g('helles', 'Helles', 300, 'Helles', '#946a10', 'Grundnahrungsmittel.', false), g('alkfrei', 'Alkoholfreies Bier', 300, 'Alkfrei', '#2b5cae', 'Für Fahrer und andere Helden.', false),
   g('schorle', 'Apfelschorle', 250, 'Schorle', '#2f7d3f', 'Ein Apfel am Tag. Nur flüssig.', false), g('rotwein', 'Rotwein (Flasche)', 1200, 'Rotwein', '#6e1a2b', 'Teilen ist freiwillig.', false),
   // nach: Nachspeise, wird pro Stück bestellt
-  { ...g('tiramisu', 'Tiramisu', 350, 'Dolce', '#5b3423', 'Zieht dich hoch. Heißt wirklich so.'), bild: '', nach: true },
+  { ...g('tiramisu', 'Tiramisu', 350, 'Dolce', '#5b3423', 'Zieht dich hoch. Heißt wirklich so.'), nach: true },
 ];
 export const EINSTELLUNGEN = {
   // Nachspeise gibt es erst, wenn Dani sie im Admin-Bereich einschaltet
