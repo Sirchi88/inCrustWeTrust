@@ -16,6 +16,6 @@ Private Bestellseite für den Pizza-Abend. Die Seite liegt in `app/`, frühere E
 
 ## Online stellen (Cloudflare)
 
-Workers & Pages → Create → Repository verbinden. Root directory: `app`, Deploy command: `npx wrangler deploy`.
+Workers & Pages → Create → Repository verbinden. Projektname: `incrustwetrust` (muss zu `app/wrangler.jsonc` passen), Branch `main`, Path: `app`, Deploy command: `npx wrangler deploy`.
 Danach unter Settings → Variables and Secrets das Geheimnis `ADMIN_PIN` anlegen. **Der Code gehört nie ins Repo**, es ist öffentlich.
 Wird der Code geändert, sind alle Admin-Geräte automatisch abgemeldet.
