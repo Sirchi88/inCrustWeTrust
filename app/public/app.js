@@ -66,7 +66,9 @@ const ansicht = {
   },
   finden() { return `<section class="seite">${kopf('Deine Bestellung', 'start')}<form class="block" id="such"><p>Gib deinen Namen und deinen Abholcode ein.</p><label class="feld">Name<input id="sname" autocomplete="given-name" maxlength="40" value="${esc(merke.lies('name', ''))}"></label><label class="feld">Abholcode<input id="scode" inputmode="numeric" maxlength="2" placeholder="Zwei Zahlen"></label><button class="cta" style="margin-top:22px">Bestellung zeigen</button></form></section>`; },
 };
-const zeige = (s, hoch = true) => { seite = s; clearInterval(uhrT); app.innerHTML = ansicht[s](); if (hoch) scrollTo(0, 0); maleAlle(app, D.zutaten); if (s === 'start') { kreisel($('#rad')); uhr(); uhrT = setInterval(uhr, 1000); lange(); } if (s === 'belegen') { stand(); pfeile($('#plate'), B.pizzen[akt], D.zutaten); } if (s === 'belegen' || s === 'korb') abfuellen(D.getraenke); if (s === 'korb') theke($('.ks')); if (s === 'code' && meine) abfuellen(meine.getraenke.map(g => G(g.id)).filter(Boolean)); if (s === 'abholen') { lade(datei('img/ofen.jpg')); lade(datei('img/schieber.webp')); } };
+// Liste baut sich nacheinander auf, 20 ms Abstand je Punkt
+const staffel = () => { if (!calm) app.querySelectorAll('.karte > *').forEach((e, i) => e.animate([{ opacity: 0, transform: 'translateY(14px)' }, { opacity: 1, transform: 'none' }], { duration: 320, delay: i * 20, easing: 'cubic-bezier(.2,.7,.3,1)', fill: 'backwards' })); };
+const zeige = (s, hoch = true) => { seite = s; clearInterval(uhrT); app.innerHTML = ansicht[s](); if (hoch) scrollTo(0, 0); maleAlle(app, D.zutaten); if (s === 'start') { kreisel($('#rad')); uhr(); uhrT = setInterval(uhr, 1000); lange(); } if (s === 'belegen') { staffel(); stand(); pfeile($('#plate'), B.pizzen[akt], D.zutaten); } if (s === 'belegen' || s === 'korb') abfuellen(D.getraenke); if (s === 'korb') theke($('.ks')); if (s === 'code' && meine) abfuellen(meine.getraenke.map(g => G(g.id)).filter(Boolean)); if (s === 'abholen') { lade(datei('img/ofen.jpg')); lade(datei('img/schieber.webp')); } };
 const uhr = () => { const u = $('#uhr'); if (!u) return; const t = D.termin, j = Date.now() + versatz, r = t.beginn - j; if (r <= 0) { u.textContent = j < t.ende ? 'Der Ofen läuft!' : 'Schön war’s!'; return; } const m = r / 6e4 | 0, tg = m / 1440 | 0, st = (m / 60 | 0) % 24; u.innerHTML = (tg ? [[tg, tg === 1 ? 'Tag' : 'Tage'], [st, 'Std'], [m % 60, 'Min']] : [[st, 'Std'], [m % 60, 'Min'], [(r / 1000 | 0) % 60, 'Sek']]).map(([a, b]) => `<span><b>${a}</b>${b}</span>`).join(''); };
 const stand = t => { const n = B.pizzen[akt].ids.length; $('#hint').textContent = t || (n > 1 ? `${n} von ${D.einst.maxZutaten} Zutaten` : 'Tipp auf eine Zutat, sie fliegt auf die Pizza'); $('#pp').textContent = euro(preis(B.pizzen[akt])); };
 // Must Have liegt auf jeder Pizza und lässt sich nicht abwählen
@@ -150,6 +152,12 @@ function pin() {
 }
 
 app.addEventListener('input', e => { if (e.target.id === 'name') e.target.classList.remove('fehlt'); });
+// Knöpfe werden beim Drücken kurz auf 97 % kleiner, auch bei schnellem Tippen
+document.addEventListener('pointerdown', e => {
+  const b = e.target.closest?.('button,a.cta,a.still'); if (!b || b.disabled || calm) return;
+  const a = b.animate({ scale: [1, .97] }, { duration: 90, easing: 'ease-out', fill: 'forwards' }), los = () => { removeEventListener('pointerup', los); removeEventListener('pointercancel', los); a.finished.then(() => { b.animate({ scale: [.97, 1] }, { duration: 170, easing: 'ease-out' }); a.cancel(); }).catch(() => { }); };
+  addEventListener('pointerup', los); addEventListener('pointercancel', los);
+});
 document.addEventListener('submit', async e => { if (e.target.id === 'form') absenden(e); if (e.target.id === 'such') { e.preventDefault(); try { meine = await api('finden', { name: $('#sname').value, code: $('#scode').value }); merke.schreib('token', meine.token); merke.schreib('name', meine.name); zeige('code'); } catch (f) { melde(f.message); } } });
 app.addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b || b.disabled || app.dataset.admin) return; const d = b.dataset;
