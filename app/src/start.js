@@ -34,10 +34,14 @@ export const GETRAENKE = [
   // Preise dafür legt Dani erst fest, deshalb noch ausgeblendet
   g('helles', 'Helles', 300, 'Helles', '#946a10', 'Grundnahrungsmittel.', false), g('alkfrei', 'Alkoholfreies Bier', 300, 'Alkfrei', '#2b5cae', 'Für Fahrer und andere Helden.', false),
   g('schorle', 'Apfelschorle', 250, 'Schorle', '#2f7d3f', 'Ein Apfel am Tag. Nur flüssig.', false), g('rotwein', 'Rotwein (Flasche)', 1200, 'Rotwein', '#6e1a2b', 'Teilen ist freiwillig.', false),
+  // nach: Nachspeise, wird pro Stück bestellt
+  { ...g('tiramisu', 'Tiramisu', 350, 'Dolce', '#5b3423', 'Zieht dich hoch. Heißt wirklich so.'), bild: '', nach: true },
 ];
 export const EINSTELLUNGEN = {
+  // Nachspeise gibt es erst, wenn Dani sie im Admin-Bereich einschaltet
+  nachspeise: false,
   design: 6, preis: 500, maxZutaten: 8, maxPizzen: 2, takt: 10,
-  gruppen: { muss: 'Must Have', fundament: 'Fundament', haupt: 'Hauptdarsteller', zugabe: 'Zugabe' },
+  gruppen: { muss: 'Standardbelegung', fundament: 'Fundament', haupt: 'Hauptdarsteller', zugabe: 'Zugabe' },
   ueberTitel: 'Ein Ofen, ein Hof, ein paar Freunde.',
   ueberText: 'Ich bin Dani und ich rede zu viel über Teig. Der liegt 48 Stunden rum und wird dabei immer besser. Bei mir klappt das leider nicht.\n\nEine Größe, eine Soße, Tomaten aus San Marzano. Den Rest entscheidest du. Ich verurteile niemanden. Außer du fragst nach Ananas.',
   // Adresse trägt Dani im Admin-Bereich ein, sie gehört nicht ins öffentliche Repo

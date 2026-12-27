@@ -25,7 +25,7 @@ const umriss = c => { const n = c.width, d = c.getContext('2d', { willReadFreque
 
 export async function backen(pizza, karte, flaschen = []) {
   if (calm) return; const o = document.createElement('div'); o.className = 'ofen'; o.setAttribute('role', 'img'); o.setAttribute('aria-label', 'Deine Pizza wird gebacken');
-  o.innerHTML = `<img class="foto" alt="" src="${datei('img/ofen.jpg')}"><video muted playsinline loop preload="auto"><source src="${datei('img/feuer.mp4')}" type="video/mp4"><source src="${datei('img/feuer.webm')}" type="video/webm"></video><div class="glut"></div><div class="fin"><p>Fertig</p></div><canvas class="gl"></canvas><canvas class="fu"></canvas>`;
+  o.innerHTML = `<img class="foto" alt="" src="${datei('img/ofen.jpg')}"><video muted playsinline loop preload="auto"><source src="${datei('img/feuer.mp4')}" type="video/mp4"><source src="${datei('img/feuer.webm')}" type="video/webm"></video><div class="glut"></div><div class="fin"><p>Bestellung<br>fertig</p></div><canvas class="gl"></canvas><canvas class="fu"></canvas>`;
   const q = s => o.querySelector(s), gc = q('.gl'), g = gc.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: true }); if (!g) return;
   const neu = () => Object.assign(document.createElement('canvas'), { width: 1024, height: 1024 }), [roh, back, top, blech] = await Promise.all([male(neu(), pizza, karte, false), male(neu(), pizza, karte, true), male(Object.assign(document.createElement('canvas'), { width: 256, height: 256 }), pizza, karte, true, true), lade(datei('img/schieber.webp')), lade(datei('img/ofen.jpg'))]), fl = (await Promise.all(flaschen.map(lade))).filter(Boolean);
   let p; try {

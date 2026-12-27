@@ -2,12 +2,13 @@
 import { Hof } from '../src/kern.js'; import { ZUTATEN, GETRAENKE, EINSTELLUNGEN } from '../src/start.js';
 const K = 'hof-demo-1', c = v => v === undefined ? v : structuredClone(v); let m; try { m = new Map(JSON.parse(localStorage.getItem(K)) || []); } catch { m = new Map(); }
 // Ältere Vorschau-Daten im Browser auf den neuen Stand der Karte bringen, eigene Änderungen bleiben
-{ const e = m.get('einstellungen'), z = m.get('zutaten'), g = m.get('getraenke'); if (e && !e.gruppen.muss) e.gruppen = { muss: 'Must Have', ...e.gruppen };
+{ const e = m.get('einstellungen'), z = m.get('zutaten'), g = m.get('getraenke'); if (e && !e.gruppen.muss) e.gruppen = { muss: 'Standardbelegung', ...e.gruppen }; if (e?.gruppen.muss === 'Must Have') e.gruppen.muss = 'Standardbelegung';
   // Adresse und Karte aus app/privat (nicht im Repo), eigene Eingaben bleiben
   const p = JSON.parse(document.getElementById('privat')?.textContent || 'null'), e2 = m.get('einstellungen') || EINSTELLUNGEN; if (p && !m.has('karte')) { m.set('karte', p.karte); m.set('einstellungen', { ...e2, anfahrt: p.anfahrt }); }
   // Neue Nadel aus der Datei übernehmen, solange keine eigene gesetzt wurde
   const e3 = m.get('einstellungen'); if (p?.altePins?.some(x => x.join() === e3?.anfahrt?.pin?.join())) m.set('einstellungen', { ...e3, anfahrt: { ...e3.anfahrt, pin: p.anfahrt.pin } });
   if (z && !z.some(x => x.gruppe === 'muss')) m.set('zutaten', [...ZUTATEN.filter(x => x.gruppe === 'muss'), ...z.filter(x => x.id !== 'sosse' && x.id !== 'kaese').map(x => ['parmesan', 'gorgonzola'].includes(x.id) ? { ...x, spruch: ZUTATEN.find(y => y.id === x.id).spruch } : x)]);
+  if (g && !g.some(x => x.nach)) g.push(...GETRAENKE.filter(x => x.nach));
   if (g) m.set('getraenke', g.map(x => ({ ...GETRAENKE.find(y => y.id === x.id), ...x }))); }
 const sichern = () => { try { localStorage.setItem(K, JSON.stringify([...m])); } catch { } };
 const hof = new Hof({ get: async k => c(m.get(k)), put: async (k, v) => { m.set(k, c(v)); sichern(); }, delete: async k => { m.delete(k); sichern(); }, list: async ({ prefix }) => new Map([...m].filter(([k]) => k.startsWith(prefix)).sort(([a], [b]) => a < b ? -1 : 1).map(([k, v]) => [k, c(v)])) });

@@ -18,6 +18,10 @@ export const neuePizza = (ids = [], karte = [], saat = 1) => { const p = { ids: 
 export function drauf(p, z) { p.pos[z.id] = platz(z, Object.values(p.pos).flat(), p.saat); const u = p.ids.map(i => p.slot[i]); p.slot[z.id] = [0, 1, 2, 3, 4, 5, 6, 7].find(n => !u.includes(n)); p.ids.push(z.id); }
 export function runter(p, id) { p.ids = p.ids.filter(i => i !== id); delete p.pos[id]; delete p.slot[id]; }
 export const stueck = (z, q, i, b) => `<img alt="" src="${bildUrl(z.bild, i, b)}" style="width:${mass(z)[1] / 4}%;left:${q[0] / 4}%;top:${q[1] / 4}%;transform:translate(-50%,-50%) rotate(${q[2]}deg)">`;
+// Eigene Schrift je Zutat (im Admin-Bereich einstellbar), Größen gleichen die Schriftarten optisch an
+export const STIL = { name: { s: 'archivo', f: true, u: false, c: '' }, spruch: { s: 'caveat', f: true, u: false, c: '' } };
+const FAM = { archivo: 'Archivo,sans-serif', anton: 'Anton,sans-serif', caveat: 'Caveat,cursive' }, GR = { name: { archivo: 1, anton: 1.08, caveat: 1.36 }, spruch: { archivo: .74, anton: .78, caveat: 1 } };
+export const stil = (z, was) => { const t = z.stil?.[was]; return t && FAM[t.s] ? ` style="font-family:${FAM[t.s]};--g:${GR[was][t.s]};font-weight:${t.f ? 700 : 400};text-decoration:${t.u ? 'underline' : 'none'};text-underline-offset:.16em${/^#[0-9a-f]{6}$/i.test(t.c) ? `;color:${t.c};opacity:1` : ''}"` : ''; };
 export const pizzaHtml = (p, karte) => `<div class="pz sh"><img class="rw" alt="" src="${datei('img/teig.webp')}"><div class="top">${karte.filter(z => !z.fix).map(z => `<div data-k="${esc(z.id)}">${p.ids.includes(z.id) ? p.pos[z.id].map((q, i) => stueck(z, q, i, false)).join('') : ''}</div>`).join('')}</div></div>`;
 
 /* Flaschen: Glas, kalte Perlen und Hof-Etikett werden einmal zu einem fertigen Bild zusammengesetzt */
@@ -27,7 +31,7 @@ const perle = (c, x, y, r) => {
   c.save(); c.beginPath(); c.ellipse(x, y, r, r * 1.18, 0, 0, 7); c.shadowColor = 'rgba(0,0,0,.5)'; c.shadowBlur = r * .7; c.shadowOffsetY = r * .4; let f = c.createLinearGradient(x, y - r, x, y + r * 1.2); f.addColorStop(0, 'rgba(70,90,100,.42)'); f.addColorStop(.5, 'rgba(210,228,236,.3)'); f.addColorStop(1, 'rgba(255,255,255,.78)'); c.fillStyle = f; c.fill(); c.restore();
   c.fillStyle = 'rgba(255,255,255,.95)'; c.beginPath(); c.ellipse(x - r * .34, y - r * .48, r * .24, r * .3, .5, 0, 7); c.fill(); };
 async function fuelle(g) {
-  const k = schl(g); if (!g.bild || regal.has(k)) return; const lg = getComputedStyle(document.documentElement).getPropertyValue('--lg').match(/url\(["']?(.*?)["']?\)/)?.[1], [b, logo] = await Promise.all([lade(bildUrl(g.bild)), lg && lade(lg), document.fonts?.load('40px Anton').catch(() => { })]); if (!b) return;
+  const k = schl(g); if (g.nach || !g.bild || regal.has(k)) return; const lg = getComputedStyle(document.documentElement).getPropertyValue('--lg').match(/url\(["']?(.*?)["']?\)/)?.[1], [b, logo] = await Promise.all([lade(bildUrl(g.bild)), lg && lade(lg), document.fonts?.load('40px Anton').catch(() => { })]); if (!b) return;
   const H = 780, W = Math.round(H * b.width / b.height), c = Object.assign(document.createElement('canvas'), { width: W, height: H }), x = c.getContext('2d'), form = Object.assign(document.createElement('canvas'), { width: W, height: H }), fx = form.getContext('2d'), r = wuerfel(17 + [...k].reduce((a, z) => (a * 31 + z.charCodeAt(0)) % 99991, 7)); for (let i = 0; i < 16; i++) fx.drawImage(b, 0, 0, W, H); // Umriss: auch klares Glas wird deckend
   // Beschlag, dann Perlen in vielen Größen, ein paar laufen herunter
   const n = x.createLinearGradient(0, H * .12, 0, H); n.addColorStop(0, 'rgba(225,242,250,0)'); n.addColorStop(.35, 'rgba(225,242,250,.13)'); n.addColorStop(1, 'rgba(225,242,250,.2)'); x.fillStyle = n; x.fillRect(0, H * .12, W, H);

@@ -20,6 +20,8 @@ const landkarte = k => {
   return { w: ganz(k?.w, 50, 2000, 'Kartenbreite'), h: ganz(k?.h, 50, 2000, 'Kartenhöhe'), flaechen: n(k.flaechen, 300).map(x => [art(x[0], /^(gruen|wasser)$/), z(x[1])]), haeuser: n(k.haeuser, 2000).map(z), wege: n(k.wege, 1000).map(x => [art(x[0], /^(haupt|neben|hof|pfad)$/), z(x[1])]), weg: z(k.weg), gasse: z(k.gasse), namen: n(k.namen, 40).map(x => [text(x[0], 40, 'Ein Straßenname'), ...z(x.slice(1, 4))]), sperre: k.sperre ? z(k.sperre).slice(0, 2) : null };
 };
 const rezept = (r, id) => { const p = (v, max, was) => Math.round(zahl(v, 0, max, was) * 1000) / 1000; return { id, name: text(r?.name, 40, 'Der Name') || nein('Wie soll das Rezept heißen?'), gewicht: Math.round(zahl(r.gewicht, 50, 2000, 'Gewicht pro Teigling') * 100) / 100, wasser: p(r.wasser, 200, 'Wasser'), salz: p(r.salz, 20, 'Salz'), hefe: p(r.hefe, 20, 'Hefe'), art: muster(r.art, /^(frisch|trocken)$/, 'Die Hefe'), auto: r.auto === true, raum: ganz(r.raum, 0, 48, 'Stunden bei Raumtemperatur'), temp: ganz(r.temp, 15, 32, 'Temperatur'), kalt: ganz(r.kalt, 0, 96, 'Stunden im Kühlschrank'), weitere: (Array.isArray(r.weitere) ? r.weitere : []).slice(0, 8).map(w => ({ name: text(w?.name, 28, 'Die Zutat') || nein('Eine Zutat hat keinen Namen.'), p: p(w.p, 200, 'Menge') })), notiz: text(r.notiz, 400, 'Die Notiz') }; };
+// Schrift je Zutat für Name und Spruch: s Schriftart, f fett, u unterstrichen, c eigene Farbe
+const schrift = s => { if (!s || typeof s !== 'object') return {}; const e = t => t && typeof t === 'object' ? { s: muster(t.s, /^(archivo|anton|caveat)$/, 'Die Schriftart'), f: t.f === true, u: t.u === true, c: t.c ? muster(t.c, /^#[0-9a-f]{6}$/i, 'Die Schriftfarbe') : '' } : null, n = e(s.name), p = e(s.spruch); return n || p ? { stil: { ...(n ? { name: n } : {}), ...(p ? { spruch: p } : {}) } } : {}; };
 const kennung = () => Array.from(crypto.getRandomValues(new Uint8Array(18)), b => b.toString(16).padStart(2, '0')).join('');
 const gleich = (a, b) => { a = String(a); b = String(b); let d = a.length ^ b.length; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i % (b.length || 1)); return d === 0; };
 const normal = n => n.toLowerCase().replace(/\s+/g, ' ').trim();
@@ -54,7 +56,7 @@ export class Hof {
   }
 
   async start(jetzt) {
-    const e = await this.einst(), t = await this.naechster(jetzt), aus = { einst: e, zutaten: (await this.zutaten()).filter(z => z.aktiv || z.fix), getraenke: (await this.getraenke()).filter(g => g.aktiv), termin: null, jetzt };
+    const e = await this.einst(), t = await this.naechster(jetzt), aus = { einst: e, zutaten: (await this.zutaten()).filter(z => z.aktiv || z.fix), getraenke: (await this.getraenke()).filter(g => g.aktiv && (!g.nach || e.nachspeise)), termin: null, jetzt };
     if (t) {
       const l = await this.lage(t, e, jetzt), frei = Math.max(0, ...l.slots.map(s => s.frei));
       aus.termin = { id: t.id, datum: t.datum, von: t.von, bis: t.bis, schluss: t.schluss, titel: t.titel, beginn: inMs(`${t.datum}T${t.von}`), ende: inMs(`${t.datum}T${t.bis}`), offen: this.offen(t, jetzt), slots: l.slots, max: Math.min(e.maxPizzen, l.rest, frei) };
@@ -77,9 +79,9 @@ export class Hof {
     });
     const g = await this.getraenke(), schonG = new Set(alt ? alt.getraenke.map(x => x.id) : []), getraenke = [];
     for (const [id, n] of Object.entries(k.getraenke && typeof k.getraenke === 'object' ? k.getraenke : {})) {
-      const anzahl = ganz(n, 0, 12, 'Anzahl der Getränke'); if (!anzahl) continue;
-      const x = g.find(y => y.id === id); if (!x || !(x.aktiv || schonG.has(id))) nein(`${x ? x.name : 'Ein Getränk'} ist leider gerade aus.`, 409);
-      getraenke.push({ id, name: x.name, preis: x.preis, n: anzahl });
+      const anzahl = ganz(n, 0, 12, 'Anzahl'); if (!anzahl) continue;
+      const x = g.find(y => y.id === id); if (!x || !((x.aktiv && (!x.nach || e.nachspeise)) || schonG.has(id))) nein(`${x ? x.name : 'Das'} ist leider gerade aus.`, 409);
+      getraenke.push({ id, name: x.name, preis: x.preis, n: anzahl, ...(x.nach ? { nach: true } : {}) });
     }
     return { name, pizzen, getraenke, summe: pizzen.reduce((s, p) => s + p.preis, 0) + getraenke.reduce((s, x) => s + x.preis * x.n, 0) };
   }
@@ -136,21 +138,21 @@ export class Hof {
     if (was === 'abmelden') { await this.a.delete('sitzung:' + x.sitzung); return {}; }
     if (was === 'einstellungen') {
       const e = await this.einst(), g = k.gruppen || e.gruppen;
-      const neu = { ...e, design: ganz(k.design ?? e.design, 1, 6, 'Design'), preis: ganz(k.preis ?? e.preis, 0, 10000, 'Preis'), maxZutaten: ganz(k.maxZutaten ?? e.maxZutaten, 1, 8, 'Zutaten pro Pizza'), maxPizzen: ganz(k.maxPizzen ?? e.maxPizzen, 1, 6, 'Pizzen pro Bestellung'),
+      const neu = { ...e, nachspeise: (k.nachspeise ?? e.nachspeise) === true, design: ganz(k.design ?? e.design, 1, 6, 'Design'), preis: ganz(k.preis ?? e.preis, 0, 10000, 'Preis'), maxZutaten: ganz(k.maxZutaten ?? e.maxZutaten, 1, 8, 'Zutaten pro Pizza'), maxPizzen: ganz(k.maxPizzen ?? e.maxPizzen, 1, 6, 'Pizzen pro Bestellung'),
         ueberTitel: text(k.ueberTitel ?? e.ueberTitel, 80, 'Die Überschrift'), ueberText: text(k.ueberText ?? e.ueberText, 1200, 'Der Text'), anfahrt: weg(k.anfahrt ?? e.anfahrt, e.anfahrt), zahlung: text(k.zahlung ?? e.zahlung, 120, 'Der Zahlungshinweis'),
         gruppen: Object.fromEntries(['muss', 'fundament', 'haupt', 'zugabe'].map(i => [i, text(g[i], 24, 'Der Gruppenname') || EINSTELLUNGEN.gruppen[i]])) };
       await this.a.put('einstellungen', neu);
     } else if (was === 'zutat' || was === 'getraenk') {
       const zu = was === 'zutat', key = zu ? 'zutaten' : 'getraenke', l = await this[key](), alt = l.find(z => z.id === k.id); if (k.id && !alt) nein('Den Eintrag gibt es nicht mehr.', 404); if (!alt && l.length >= 60) nein('Mehr als 60 Einträge gehen nicht.');
       const v = { ...(alt || {}), ...k }, neu = { id: alt?.id || 'x' + kennung().slice(0, 8), name: text(v.name, 28, 'Der Name') || nein('Der Name fehlt.'), preis: ganz(v.preis ?? 0, 0, 10000, 'Preis'), aktiv: v.aktiv !== false, bild: v.bild ? muster(v.bild, /^[a-z0-9-]{1,40}$/, 'Bild') : '' };
-      if (zu) Object.assign(neu, { gruppe: alt?.fix || alt?.muss ? 'muss' : muster(v.gruppe, /^(fundament|haupt|zugabe)$/, 'Gruppe'), spruch: text(v.spruch ?? '', 90, 'Der Spruch'), menge: zahl(v.menge ?? 0, 0, 1000, 'Menge'), einheit: text(v.einheit ?? 'g', 12, 'Die Einheit') || 'g', ...(alt?.fix || alt?.muss ? { [alt.fix ? 'fix' : 'muss']: true, aktiv: true, preis: 0 } : {}) });
-      else Object.assign(neu, { spruch: text(v.spruch ?? '', 90, 'Der Spruch'), kurz: text(v.kurz ?? '', 12, 'Der Text auf dem Etikett'), farbe: v.farbe ? muster(v.farbe, /^#[0-9a-f]{6}$/i, 'Farbe') : '#b3231a' });
+      if (zu) Object.assign(neu, { gruppe: alt?.fix || alt?.muss ? 'muss' : muster(v.gruppe, /^(fundament|haupt|zugabe)$/, 'Gruppe'), spruch: text(v.spruch ?? '', 90, 'Der Spruch'), menge: zahl(v.menge ?? 0, 0, 1000, 'Menge'), einheit: text(v.einheit ?? 'g', 12, 'Die Einheit') || 'g', ...(alt?.fix || alt?.muss ? { [alt.fix ? 'fix' : 'muss']: true, aktiv: true, preis: 0 } : {}), ...schrift(v.stil) });
+      else Object.assign(neu, { spruch: text(v.spruch ?? '', 90, 'Der Spruch'), kurz: text(v.kurz ?? '', 12, 'Der Text auf dem Etikett'), farbe: v.farbe ? muster(v.farbe, /^#[0-9a-f]{6}$/i, 'Farbe') : '#b3231a', ...((alt ? alt.nach : k.nach) === true ? { nach: true } : {}) });
       alt ? l.splice(l.indexOf(alt), 1, neu) : l.push(neu); await this.a.put(key, l);
     } else if (was === 'schieben') {
       const key = k.art === 'getraenk' ? 'getraenke' : 'zutaten', l = await this[key](), i = l.findIndex(z => z.id === k.id), r = k.richtung < 0 ? -1 : 1; if (i < 0) nein('Den Eintrag gibt es nicht mehr.', 404);
-      let j = i + r; while (l[j] && l[j].gruppe !== l[i].gruppe) j += r; if (l[j]) { [l[i], l[j]] = [l[j], l[i]]; await this.a.put(key, l); }
+      let j = i + r; while (l[j] && (l[j].gruppe !== l[i].gruppe || !l[j].nach !== !l[i].nach)) j += r; if (l[j]) { [l[i], l[j]] = [l[j], l[i]]; await this.a.put(key, l); }
     } else if (was === 'loeschen') {
-      const key = k.art === 'getraenk' ? 'getraenke' : 'zutaten', l = await this[key](), z = l.find(y => y.id === k.id); if (z?.fix || z?.muss) nein('Must Have bleibt. Ohne läuft hier nichts.');
+      const key = k.art === 'getraenk' ? 'getraenke' : 'zutaten', l = await this[key](), z = l.find(y => y.id === k.id); if (z?.fix || z?.muss) nein('Die Standardbelegung bleibt. Ohne läuft hier nichts.');
       await this.a.put(key, l.filter(y => y.id !== k.id)); if (z?.bild.startsWith('b-')) await this.a.delete('bild:' + z.bild);
     } else if (was === 'bild') {
       const d = Array.isArray(k.bilder) ? k.bilder.slice(0, 4) : []; if (!d.length) nein('Kein Bild angekommen.');
