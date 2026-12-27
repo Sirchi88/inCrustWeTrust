@@ -1,4 +1,4 @@
-// Ofen-Szene in echtem 3D (WebGL): Pizza auf dem Schieber rein, backen, fertig wieder raus. Etwa 2,8 Sekunden.
+// Ofen-Szene in echtem 3D (WebGL): Pizza auf dem Schieber rein, backen, fertig wieder raus. Rund 4 Sekunden, davon 2 im Ofen.
 import { male, lade, calm, datei } from './pizza.js';
 const VS = `#version 300 es
 precision highp float;in vec4 a;/* Radius, Winkel, Rand roh, Rand gebacken */
@@ -23,11 +23,11 @@ vec3 f=mix(aussen,innen,licht.x);f=mix(f,c*(.9+.13*n.z)+sp*.5,licht.w);o=vec4(po
 const klemm = (t, a, b) => Math.min(1, Math.max(0, (t - a) / (b - a))), weich = t => t * t * (3 - 2 * t), raus = t => 1 - (1 - t) ** 3, mix = (a, b, t) => a + (b - a) * t;
 const umriss = c => { const n = c.width, d = c.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, n, n).data, R = []; for (let i = 0; i < 160; i++) { const w = i / 160 * 6.28318; let r = n / 2 - 1; while (r > n * .3 && d[(((n / 2 + Math.sin(w) * r) | 0) * n + ((n / 2 + Math.cos(w) * r) | 0)) * 4 + 3] < 130) r--; R.push(r / (n / 2) - .006); } return R; };
 
-export async function backen(pizza, karte) {
+export async function backen(pizza, karte, flaschen = []) {
   if (calm) return; const o = document.createElement('div'); o.className = 'ofen'; o.setAttribute('role', 'img'); o.setAttribute('aria-label', 'Deine Pizza wird gebacken');
   o.innerHTML = `<img class="foto" alt="" src="${datei('img/ofen.jpg')}"><video muted playsinline loop preload="auto"><source src="${datei('img/feuer.mp4')}" type="video/mp4"><source src="${datei('img/feuer.webm')}" type="video/webm"></video><div class="glut"></div><div class="fin"><p>Fertig</p></div><canvas class="gl"></canvas><canvas class="fu"></canvas>`;
   const q = s => o.querySelector(s), gc = q('.gl'), g = gc.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: true }); if (!g) return;
-  const neu = () => Object.assign(document.createElement('canvas'), { width: 1024, height: 1024 }), [roh, back, top, blech] = await Promise.all([male(neu(), pizza, karte, false), male(neu(), pizza, karte, true), male(Object.assign(document.createElement('canvas'), { width: 256, height: 256 }), pizza, karte, true, true), lade(datei('img/schieber.webp')), lade(datei('img/ofen.jpg'))]);
+  const neu = () => Object.assign(document.createElement('canvas'), { width: 1024, height: 1024 }), [roh, back, top, blech] = await Promise.all([male(neu(), pizza, karte, false), male(neu(), pizza, karte, true), male(Object.assign(document.createElement('canvas'), { width: 256, height: 256 }), pizza, karte, true, true), lade(datei('img/schieber.webp')), lade(datei('img/ofen.jpg'))]), fl = (await Promise.all(flaschen.map(lade))).filter(Boolean);
   let p; try {
     const s = (t, c) => { const x = g.createShader(t); g.shaderSource(x, c); g.compileShader(x); if (!g.getShaderParameter(x, g.COMPILE_STATUS)) throw Error(g.getShaderInfoLog(x)); return x; };
     p = g.createProgram(); g.attachShader(p, s(g.VERTEX_SHADER, VS)); g.attachShader(p, s(g.FRAGMENT_SHADER, FS)); g.linkProgram(p); if (!g.getProgramParameter(p, g.LINK_STATUS)) throw Error(g.getProgramInfoLog(p)); g.useProgram(p);
@@ -48,28 +48,34 @@ export async function backen(pizza, karte) {
   // Kamera passend zum Ofenfoto (900 × 1600): Fluchtpunkt, Brennweite, Steinhöhe
   const F = 1336, HOR = 852, CX = 450, CY = 1085, STEIN = -.56, TIEF = 3.04, TX = W / 2, TY = H * .5, K0 = Math.max(W / 900, H * .5 / 515) * 1.02, G = .365;
   const funken = Array.from({ length: 60 }, () => ({ x: Math.random(), y: Math.random(), s: .35 + Math.random() * .9, w: Math.random() * 6, g: .8 + Math.random() * 1.6 }));
-  const mitte = H * .53, endD = Math.min(W * .9, H * .56), t0 = performance.now(); let schluss, vorbei = false; const ende = new Promise(ok => schluss = ok);
+  const mitte = H * (fl.length ? .5 : .53), endD = fl.length ? Math.min(W * .76, H * .47) : Math.min(W * .9, H * .56), t0 = performance.now(); let schluss, vorbei = false; const ende = new Promise(ok => schluss = ok);
+  // Getränke: zwei große Flaschen neben der Pizza, weitere kleiner davor
+  const dazu = fl.map((b, i) => { const e = b.cloneNode(), r = b.naturalWidth / b.naturalHeight, gross = i < 2, h = Math.min(H * (gross ? .44 : .23), (gross ? W * .27 : W * .16) / r), w = h * r, s = i ? -1 : 1, n = fl.length - 2; e.className = 'flasche'; e.alt = '';
+    const x = gross ? Math.min(W / 2 - w / 2 - 6, endD * .5 + w * .12) * s : (i - 2 - (n - 1) / 2) * W * .16; e.style.cssText = `width:${w}px;height:${h}px;left:${W / 2 + x - w / 2}px;top:${H * .95 - h}px`; o.insertBefore(e, q('.fu')); return { e, s: gross ? s : 0, i }; });
+  // Im Ofen läuft die Szene langsamer, damit man dem Rand beim Aufgehen zusehen kann
+  const L0 = 1.02, L1 = 1.62, LANG = 1.75, szene = z => z < L0 ? z : z < L0 + LANG ? L0 + (z - L0) / LANG * (L1 - L0) : z - LANG + L1 - L0;
   const bild = jetzt => {
-    if (vorbei) return; const t = (window.hofZeit ?? (jetzt - t0) / 1000), K = K0 * mix(1, 1.42, weich(klemm(t, .15, 1.45))), px = x => (x - CX) * K + TX, py = y => (y - CY) * K + TY;
+    if (vorbei) return; const T = (window.hofZeit ?? (jetzt - t0) / 1000), t = szene(T), K = K0 * mix(1, 1.42, weich(klemm(t, .15, 1.45))), px = x => (x - CX) * K + TX, py = y => (y - CY) * K + TY;
     const rein = weich(klemm(t, 0, .78)), weg = weich(klemm(t, .72, 1.02)), hitze = klemm(t, .8, 1.05) * (1 - klemm(t, 1.68, 1.95)), gar = weich(klemm(t, .92, 1.66)), out = weich(klemm(t, 1.62, 2.24)), drin = klemm(t, .5, .85) * (1 - klemm(t, 1.66, 1.95));
     foto.style.transform = `translate(${px(0)}px,${py(0)}px) scale(${K})`; const oe = [px(168), py(955), 565 * K, 205 * K];
-    for (const e of [v, glut]) e.style.cssText = `left:${oe[0]}px;top:${oe[1]}px;width:${oe[2]}px;height:${oe[3]}px;opacity:${hitze}`; o.style.setProperty('--hz', hitze * (.9 + .1 * Math.sin(t * 31)));
+    for (const e of [v, glut]) e.style.cssText = `left:${oe[0]}px;top:${oe[1]}px;width:${oe[2]}px;height:${oe[3]}px;opacity:${hitze}`; o.style.setProperty('--hz', hitze * (.9 + .1 * Math.sin(T * 31)));
     // Weg der Pizza: vom Betrachter in den Ofen, gebacken wieder heraus und aufgerichtet
     const endT = F * K * 2 * G * .97 / endD; let d = mix(1.12, TIEF, rein), a = mix(.62, 0, raus(klemm(t, 0, .7))), y = mix(-.66, STEIN + .028 * (1 - weg), rein); if (out) { d = 1 / mix(1 / TIEF, 1 / endT, out); a = mix(0, Math.PI / 2, weich(klemm(t, 1.72, 2.26))); }
     let sy = py(HOR) - F * K * y / d; if (out) { sy = mix(sy, mitte, out) - Math.sin(out * Math.PI) * H * .05; y = (py(HOR) - sy) * d / (F * K); }
     const nach = klemm(t, 2.2, 2.5), fed = out === 1 ? 1 + .05 * Math.sin(nach * 9) * (1 - nach) ** 2 * (nach > 0) : 1;
     const Ax = px(CX) / W * 2 - 1, By = F * K / H * 2, Ay = 1 - py(HOR) / H * 2, Bx = F * K / W * 2, dreh = -.5 + gar * .55 + out * .35;
-    const mal = (art, von, n, tiefe, hoehe, neig, alpha, gr = G * fed, spin = 0) => { g.uniformMatrix3fv(u.lage, false, [Math.sin(neig), Math.cos(neig), gr, 0, hoehe, tiefe, spin, gar, art]); g.uniform4f(u.licht, art === 1 ? drin * (1 - weg) : drin, alpha, .88 + .12 * Math.sin(t * 29) * Math.sin(t * 13), weich(klemm(t, 1.95, 2.3))); g.drawElements(g.TRIANGLES, n, g.UNSIGNED_SHORT, von * 2); };
+    const mal = (art, von, n, tiefe, hoehe, neig, alpha, gr = G * fed, spin = 0) => { g.uniformMatrix3fv(u.lage, false, [Math.sin(neig), Math.cos(neig), gr, 0, hoehe, tiefe, spin, gar, art]); g.uniform4f(u.licht, art === 1 ? drin * (1 - weg) : drin, alpha, .88 + .12 * Math.sin(T * 29) * Math.sin(T * 13), weich(klemm(t, 1.95, 2.3))); g.drawElements(g.TRIANGLES, n, g.UNSIGNED_SHORT, von * 2); };
     g.uniform4f(u.bild, Ax, Bx, Ay, By); g.clearColor(0, 0, 0, 0); g.clear(g.COLOR_BUFFER_BIT | g.DEPTH_BUFFER_BIT); g.disable(g.DEPTH_TEST);
     if (rein > .8 && out < .2) mal(2, nM + 6, 6, TIEF, STEIN + .012, 0, klemm(rein, .8, 1) * (1 - out * 5));
     if (weg < 1) mal(1, nM, 6, d - weg * 2.6, y - .004, a, 1 - klemm(weg, .75, 1));
     g.enable(g.DEPTH_TEST); mal(0, 0, nM, d, y, a, 1, G * fed, dreh);
     // Funken und Dampf
-    fx.clearRect(0, 0, W, H); if (hitze > 0) { fx.globalCompositeOperation = 'lighter'; fx.lineCap = 'round'; for (const f of funken) { const h = (f.y + t * f.s) % 1, X = oe[0] + oe[2] * (f.x + .04 * Math.sin(t * 5 + f.w)), Y = oe[1] + oe[3] * (.92 - h * 1.6); fx.strokeStyle = `rgba(255,${150 + f.w * 14 | 0},70,${hitze * (1 - h)})`; fx.lineWidth = f.g; fx.beginPath(); fx.moveTo(X, Y); fx.lineTo(X + Math.sin(t * 6 + f.w) * 2, Y + 4 + f.s * 7); fx.stroke(); } }
+    fx.clearRect(0, 0, W, H); if (hitze > 0) { fx.globalCompositeOperation = 'lighter'; fx.lineCap = 'round'; for (const f of funken) { const h = (f.y + T * f.s) % 1, X = oe[0] + oe[2] * (f.x + .04 * Math.sin(T * 5 + f.w)), Y = oe[1] + oe[3] * (.92 - h * 1.6); fx.strokeStyle = `rgba(255,${150 + f.w * 14 | 0},70,${hitze * (1 - h)})`; fx.lineWidth = f.g; fx.beginPath(); fx.moveTo(X, Y); fx.lineTo(X + Math.sin(T * 6 + f.w) * 2, Y + 4 + f.s * 7); fx.stroke(); } }
     if (t > 2.1) { fx.globalCompositeOperation = 'source-over'; for (let i = 0; i < 6; i++) { const h = (i / 6 + t * .55) % 1, X = W / 2 + (i - 2.5) * endD * .13 + Math.sin(t * 2 + i) * 9, Y = mitte - h * endD * .55, r = endD * (.08 + h * .16), z = fx.createRadialGradient(X, Y, 0, X, Y, r); z.addColorStop(0, `rgba(255,255,255,${.3 * Math.sin(h * Math.PI) * klemm(t, 2.1, 2.4)})`); z.addColorStop(1, 'rgba(255,255,255,0)'); fx.fillStyle = z; fx.fillRect(X - r, Y - r, 2 * r, 2 * r); } }
     const kreis = weich(klemm(t, 1.74, 2.14)); fin.style.clipPath = `circle(${kreis * 150}% at 50% 56%)`; fin.firstChild.style.transform = `scale(${mix(.6, 1, raus(klemm(t, 2.02, 2.3)))})`; fin.firstChild.style.opacity = klemm(t, 2.0, 2.15);
-    if (t > 2.85 && window.hofZeit === undefined) return schluss(); requestAnimationFrame(bild);
+    for (const { e, s, i } of dazu) { const r = raus(klemm(t, 2.02 + i * .09, 2.42 + i * .09)); e.style.opacity = klemm(r, 0, .4); e.style.transform = `translate(${s * W * .3 * (1 - r)}px,${s ? 0 : H * .2 * (1 - r)}px) rotate(${s * (4 + 14 * (1 - r))}deg)`; }
+    if (t > (dazu.length ? 3.3 : 2.95) && window.hofZeit === undefined) return schluss(); requestAnimationFrame(bild);
   };
-  requestAnimationFrame(bild); o.onclick = () => schluss(); if (window.hofZeit === undefined) setTimeout(schluss, 6000); await ende; vorbei = true; document.body.classList.remove('fest');
+  requestAnimationFrame(bild); o.onclick = () => schluss(); if (window.hofZeit === undefined) setTimeout(schluss, 8000); await ende; vorbei = true; document.body.classList.remove('fest');
   return () => { o.classList.add('weg'); setTimeout(() => { g.getExtension('WEBGL_lose_context')?.loseContext(); o.remove(); }, 350); };
 }
