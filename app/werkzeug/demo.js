@@ -5,6 +5,8 @@ const K = 'hof-demo-1', c = v => v === undefined ? v : structuredClone(v); let m
 { const e = m.get('einstellungen'), z = m.get('zutaten'), g = m.get('getraenke'); if (e && !e.gruppen.muss) e.gruppen = { muss: 'Must Have', ...e.gruppen };
   // Adresse und Karte aus app/privat (nicht im Repo), eigene Eingaben bleiben
   const p = JSON.parse(document.getElementById('privat')?.textContent || 'null'), e2 = m.get('einstellungen') || EINSTELLUNGEN; if (p && !m.has('karte')) { m.set('karte', p.karte); m.set('einstellungen', { ...e2, anfahrt: p.anfahrt }); }
+  // Neue Nadel aus der Datei übernehmen, solange keine eigene gesetzt wurde
+  const e3 = m.get('einstellungen'); if (p?.altePins?.some(x => x.join() === e3?.anfahrt?.pin?.join())) m.set('einstellungen', { ...e3, anfahrt: { ...e3.anfahrt, pin: p.anfahrt.pin } });
   if (z && !z.some(x => x.gruppe === 'muss')) m.set('zutaten', [...ZUTATEN.filter(x => x.gruppe === 'muss'), ...z.filter(x => x.id !== 'sosse' && x.id !== 'kaese').map(x => ['parmesan', 'gorgonzola'].includes(x.id) ? { ...x, spruch: ZUTATEN.find(y => y.id === x.id).spruch } : x)]);
   if (g) m.set('getraenke', g.map(x => ({ ...GETRAENKE.find(y => y.id === x.id), ...x }))); }
 const sichern = () => { try { localStorage.setItem(K, JSON.stringify([...m])); } catch { } };
