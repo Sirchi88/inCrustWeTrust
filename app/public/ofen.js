@@ -1,5 +1,5 @@
 // Ofen-Szene in echtem 3D (WebGL): Pizza auf dem Schieber rein, backen, fertig wieder raus. Etwa 2,8 Sekunden.
-import { male, lade, calm } from './pizza.js';
+import { male, lade, calm, datei } from './pizza.js';
 const VS = `#version 300 es
 precision highp float;in vec4 a;/* Radius, Winkel, Rand roh, Rand gebacken */
 uniform mat3 lage;/* x: sin/cos Neigung, Größe | y: Ort X,Y,Tiefe | z: Drehung, Backgrad, Art */
@@ -25,9 +25,9 @@ const umriss = c => { const n = c.width, d = c.getContext('2d', { willReadFreque
 
 export async function backen(pizza, karte) {
   if (calm) return; const o = document.createElement('div'); o.className = 'ofen'; o.setAttribute('role', 'img'); o.setAttribute('aria-label', 'Deine Pizza wird gebacken');
-  o.innerHTML = '<img class="foto" alt="" src="img/ofen.jpg"><video muted playsinline loop preload="auto"><source src="img/feuer.mp4" type="video/mp4"><source src="img/feuer.webm" type="video/webm"></video><div class="glut"></div><div class="fin"><p>Fertig</p></div><canvas class="gl"></canvas><canvas class="fu"></canvas>';
+  o.innerHTML = `<img class="foto" alt="" src="${datei('img/ofen.jpg')}"><video muted playsinline loop preload="auto"><source src="${datei('img/feuer.mp4')}" type="video/mp4"><source src="${datei('img/feuer.webm')}" type="video/webm"></video><div class="glut"></div><div class="fin"><p>Fertig</p></div><canvas class="gl"></canvas><canvas class="fu"></canvas>`;
   const q = s => o.querySelector(s), gc = q('.gl'), g = gc.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: true }); if (!g) return;
-  const neu = () => Object.assign(document.createElement('canvas'), { width: 1024, height: 1024 }), [roh, back, top, blech] = await Promise.all([male(neu(), pizza, karte, false), male(neu(), pizza, karte, true), male(Object.assign(document.createElement('canvas'), { width: 256, height: 256 }), pizza, karte, true, true), lade('img/schieber.webp'), lade('img/ofen.jpg')]);
+  const neu = () => Object.assign(document.createElement('canvas'), { width: 1024, height: 1024 }), [roh, back, top, blech] = await Promise.all([male(neu(), pizza, karte, false), male(neu(), pizza, karte, true), male(Object.assign(document.createElement('canvas'), { width: 256, height: 256 }), pizza, karte, true, true), lade(datei('img/schieber.webp')), lade(datei('img/ofen.jpg'))]);
   let p; try {
     const s = (t, c) => { const x = g.createShader(t); g.shaderSource(x, c); g.compileShader(x); if (!g.getShaderParameter(x, g.COMPILE_STATUS)) throw Error(g.getShaderInfoLog(x)); return x; };
     p = g.createProgram(); g.attachShader(p, s(g.VERTEX_SHADER, VS)); g.attachShader(p, s(g.FRAGMENT_SHADER, FS)); g.linkProgram(p); if (!g.getProgramParameter(p, g.LINK_STATUS)) throw Error(g.getProgramInfoLog(p)); g.useProgram(p);

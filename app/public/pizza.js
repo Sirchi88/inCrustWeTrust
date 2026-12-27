@@ -4,7 +4,9 @@ export const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;'
 // Bild: [Anzahl Stücke, Breite eines Stücks bei Pizza = 400]
 const STUECK = { kaese: [8, 80], schinken: [5, 88], salami: [7, 84], scharf: [7, 84], pilze: [6, 72], zwiebeln: [6, 64], oliven: [9, 38], rucola: [7, 46], parmesan: [7, 50], basilikum: [5, 56], paprika: [6, 44], peperoni: [5, 44], spinat: [6, 58], knoblauch: [8, 42], gorgonzola: [7, 54], knobioel: [6, 64], chilioel: [6, 64], pesto: [6, 64] };
 const mass = z => STUECK[z.bild] || [6, 66];
-export const bildUrl = (bild, i = 0, b = false) => !bild ? '' : bild.startsWith('b-') ? (window.hofBild ? window.hofBild(bild, i) : `/api/bild/${bild}/${i % 4}`) : STUECK[bild] ? `img/${bild}${i % 4}${b ? 'b' : ''}.webp` : `img/${bild}.webp`;
+// In der Vorschau stecken alle Dateien in der Seite selbst, auf dem Server ist das einfach der Pfad
+export const datei = p => window.hofDatei ? window.hofDatei(p) : p;
+export const bildUrl = (bild, i = 0, b = false) => !bild ? '' : bild.startsWith('b-') ? (window.hofBild ? window.hofBild(bild, i) : `/api/bild/${bild}/${i % 4}`) : STUECK[bild] ? datei(`img/${bild}${i % 4}${b ? 'b' : ''}.webp`) : datei(`img/${bild}.webp`);
 const wuerfel = s => () => (s = (s * 16807) % 2147483647) / 2147483647;
 // Jedes Stück sucht sich den freiesten Platz, damit jede Zutat sichtbar bleibt
 export function platz(z, belegt, saat) {
@@ -16,13 +18,13 @@ export const neuePizza = (ids = [], karte = [], saat = 1) => { const p = { ids: 
 export function drauf(p, z) { p.pos[z.id] = platz(z, Object.values(p.pos).flat(), p.saat); const u = p.ids.map(i => p.slot[i]); p.slot[z.id] = [0, 1, 2, 3, 4, 5, 6, 7].find(n => !u.includes(n)); p.ids.push(z.id); }
 export function runter(p, id) { p.ids = p.ids.filter(i => i !== id); delete p.pos[id]; delete p.slot[id]; }
 export const stueck = (z, q, i, b) => `<img alt="" src="${bildUrl(z.bild, i, b)}" style="width:${mass(z)[1] / 4}%;left:${q[0] / 4}%;top:${q[1] / 4}%;transform:translate(-50%,-50%) rotate(${q[2]}deg)">`;
-export const pizzaHtml = (p, karte) => `<div class="pz sh"><img class="rw" alt="" src="img/teig.webp"><div class="top">${karte.filter(z => !z.fix).map(z => `<div data-k="${esc(z.id)}">${p.ids.includes(z.id) ? p.pos[z.id].map((q, i) => stueck(z, q, i, false)).join('') : ''}</div>`).join('')}</div></div>`;
+export const pizzaHtml = (p, karte) => `<div class="pz sh"><img class="rw" alt="" src="${datei('img/teig.webp')}"><div class="top">${karte.filter(z => !z.fix).map(z => `<div data-k="${esc(z.id)}">${p.ids.includes(z.id) ? p.pos[z.id].map((q, i) => stueck(z, q, i, false)).join('') : ''}</div>`).join('')}</div></div>`;
 
 const lager = new Map();
 export const lade = u => { if (!lager.has(u)) lager.set(u, new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => { lager.delete(u); ok(null); }; i.src = u; })); return lager.get(u); };
 // Fertige Pizza als Zeichenfläche: schnell genug für die ganze Wall of Pizza
 export async function male(c, p, karte, b = true, nur = false) {
-  const g = c.getContext('2d'), n = c.width, f = n / 400, teig = nur ? null : await lade(b ? 'img/teigb.webp' : 'img/teig.webp'), alle = [];
+  const g = c.getContext('2d'), n = c.width, f = n / 400, teig = nur ? null : await lade(datei(b ? 'img/teigb.webp' : 'img/teig.webp')), alle = [];
   for (const z of karte) if (p.ids.includes(z.id)) for (const [i, q] of p.pos[z.id].entries()) alle.push([z, q, lade(bildUrl(z.bild, i, b))]);
   const im = await Promise.all(alle.map(a => a[2])); g.clearRect(0, 0, n, n); if (teig) g.drawImage(teig, 0, 0, n, n);
   alle.forEach(([z, q], i) => { const e = im[i]; if (!e) return; const w = mass(z)[1] * f, h = w * e.height / e.width; g.save(); g.translate(q[0] * f, q[1] * f); g.rotate(q[2] * Math.PI / 180); g.drawImage(e, -w / 2, -h / 2, w, h); g.restore(); }); return c;

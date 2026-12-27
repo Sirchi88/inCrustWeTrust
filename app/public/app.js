@@ -1,5 +1,5 @@
 // Bestellablauf für Gäste
-import { esc, bildUrl, calm, neuePizza, drauf, runter, stueck, pizzaHtml, flaeche, maleAlle, pfeile, kreisel, lade } from './pizza.js';
+import { esc, bildUrl, calm, neuePizza, drauf, runter, stueck, pizzaHtml, flaeche, maleAlle, pfeile, kreisel, lade, datei } from './pizza.js';
 import { backen } from './ofen.js';
 import { admin, adminSitzung } from './admin.js';
 
@@ -30,7 +30,7 @@ const ansicht = {
     const t = D.termin, offen = t && t.offen && t.max > 0, letzte = merke.lies('letzte', []).map(p => p.filter(Z)).filter(p => p.length), da = meine && meine.status !== 'storniert';
     const haupt = da ? `<button class="cta" data-zu="code">Deine Bestellung: Code ${meine.code}</button>` : offen ? '<button class="cta" id="los">Pizza bauen</button>' : `<button class="cta" disabled>${!t ? 'Bald geht es weiter' : !t.offen ? 'Bestellschluss vorbei' : 'Ausverkauft'}</button>`;
     return `<section class="hero"><div class="date">${t ? `${esc(t.titel) || 'Nächster Pizza-Abend'}<b>${datum(t.datum)}</b>Abholung ${t.von.replace(':00', '')} bis ${t.bis.replace(':00', '')} Uhr` : 'Der nächste Pizza-Abend<b>steht noch nicht fest</b>Schau bald wieder vorbei'}</div>${t ? '<div class="uhr" id="uhr"></div>' : ''}
-      <div class="big" aria-hidden="true">Pizza</div><div class="rad" id="rad" role="img" aria-label="So können die Pizzen aussehen">${['salami', 'schinken', 'mozzarella', 'diavolo'].map(p => `<span><img alt="" src="img/p-${p}.webp" draggable="false"></span>`).join('')}</div><img class="deko" alt="" src="img/basilikum0.webp">
+      <div class="big" aria-hidden="true">Pizza</div><div class="rad" id="rad" role="img" aria-label="So können die Pizzen aussehen">${['salami', 'schinken', 'mozzarella', 'diavolo'].map(p => `<span><img alt="" src="${datei(`img/p-${p}.webp`)}" draggable="false"></span>`).join('')}</div><img class="deko" alt="" src="${datei('img/basilikum0.webp')}">
       <div class="foot">${logo}<div>${haupt}</div></div><div class="klein">${offen && !da && letzte.length ? '<button class="link" id="nochmal">Letzte Pizza nochmal</button>' : ''}${offen && da ? '<button class="link" id="los">Weitere Bestellung</button>' : ''}${t && !da ? '<button class="link" data-zu="finden">Ich habe schon bestellt</button>' : ''}</div></section>
       <section class="band"><div class="innen"><h2>${esc(D.einst.ueberTitel)}</h2><p class="abs">${esc(D.einst.ueberText)}</p><span class="sig">Dani</span></div></section>
       ${D.wand?.length ? `<section class="wand"><h2>Wall of Pizza</h2><p>Das landet an diesem Abend alles im Ofen.</p><div>${D.wand.map(p => flaeche(p.z, p.s + p.i)).join('')}</div></section>` : ''}`;
@@ -62,7 +62,7 @@ const ansicht = {
   },
   finden() { return `<section class="seite">${kopf('Deine Bestellung', 'start')}<form class="block" id="such"><p>Gib deinen Namen und deinen Abholcode ein.</p><label class="feld">Name<input id="sname" autocomplete="given-name" maxlength="40" value="${esc(merke.lies('name', ''))}"></label><label class="feld">Abholcode<input id="scode" inputmode="numeric" maxlength="2" placeholder="Zwei Zahlen"></label><button class="cta" style="margin-top:22px">Bestellung zeigen</button></form></section>`; },
 };
-const zeige = (s, hoch = true) => { seite = s; clearInterval(uhrT); app.innerHTML = ansicht[s](); if (hoch) scrollTo(0, 0); maleAlle(app, D.zutaten); if (s === 'start') { kreisel($('#rad')); uhr(); uhrT = setInterval(uhr, 1000); lange(); } if (s === 'belegen') { stand(); pfeile($('#plate'), B.pizzen[akt], D.zutaten); } if (s === 'abholen') { lade('img/ofen.jpg'); lade('img/schieber.webp'); } };
+const zeige = (s, hoch = true) => { seite = s; clearInterval(uhrT); app.innerHTML = ansicht[s](); if (hoch) scrollTo(0, 0); maleAlle(app, D.zutaten); if (s === 'start') { kreisel($('#rad')); uhr(); uhrT = setInterval(uhr, 1000); lange(); } if (s === 'belegen') { stand(); pfeile($('#plate'), B.pizzen[akt], D.zutaten); } if (s === 'abholen') { lade(datei('img/ofen.jpg')); lade(datei('img/schieber.webp')); } };
 const uhr = () => { const u = $('#uhr'); if (!u) return; const t = D.termin, j = Date.now() + versatz, r = t.beginn - j; if (r <= 0) { u.textContent = j < t.ende ? 'Der Ofen läuft!' : 'Schön war’s!'; return; } const m = r / 6e4 | 0, tg = m / 1440 | 0, st = (m / 60 | 0) % 24; u.innerHTML = (tg ? [[tg, tg === 1 ? 'Tag' : 'Tage'], [st, 'Std'], [m % 60, 'Min']] : [[st, 'Std'], [m % 60, 'Min'], [(r / 1000 | 0) % 60, 'Sek']]).map(([a, b]) => `<span><b>${a}</b>${b}</span>`).join(''); };
 const stand = t => { const n = B.pizzen[akt].ids.length; $('#hint').textContent = t || (n ? `${n} von ${D.einst.maxZutaten} Zutaten` : 'Tipp auf eine Zutat, sie fliegt auf die Pizza'); $('#pp').textContent = euro(preis(B.pizzen[akt])); };
 const saat = () => 1 + (Math.random() * 9000 | 0);
