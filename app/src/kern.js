@@ -12,7 +12,13 @@ const ganz = (...a) => Math.round(zahl(...a));
 const muster = (v, re, was) => typeof v === 'string' && re.test(v) ? v : nein(`${was} stimmt nicht.`);
 const tag = (v, was) => { muster(v, /^\d{4}-\d\d-\d\d$/, was); const d = new Date(v + 'T00:00:00Z'); return isNaN(d) || d.toISOString().slice(0, 10) !== v ? nein(`${was} stimmt nicht.`) : v; };
 const zeit = (v, was) => muster(v, /^([01]\d|2[0-3]):[0-5]\d$/, was);
-const weg = a => ({ strasse: text(a?.strasse, 60, 'Die Straße'), ort: text(a?.ort, 60, 'Der Ort'), hinweis: text(a?.hinweis, 90, 'Der Hinweis'), punkte: (Array.isArray(a?.punkte) ? a.punkte : []).slice(0, 4).map(p => ({ t: text(p?.t, 34, 'Ein Punkt der Anfahrt'), s: muster(p?.s, /^[a-z]{1,12}$/, 'Das Symbol') })).filter(p => p.t) });
+const komma = (v, was) => Math.round(zahl(v, -2000, 2000, was) * 10) / 10;
+const weg = (a, alt) => ({ strasse: text(a?.strasse, 60, 'Die Straße'), ort: text(a?.ort, 60, 'Der Ort'), hinweis: text(a?.hinweis, 160, 'Der Hinweis'), ueber: text(a?.ueber ?? alt?.ueber, 80, 'Der Zwischenpunkt'), pin: (a?.pin ?? alt?.pin)?.slice?.(0, 2).map(v => komma(v, 'Die Nadel')) ?? null });
+// Kartendatei streng prüfen: nur Zahlen, kurze Namen und bekannte Arten
+const landkarte = k => {
+  const n = (v, max) => Array.isArray(v) && v.length <= max ? v : nein('Die Kartendatei stimmt nicht.'), z = v => n(v, 2000).map(x => komma(x, 'Die Kartendatei')), art = (v, re) => muster(v, re, 'Die Kartendatei');
+  return { w: ganz(k?.w, 50, 2000, 'Kartenbreite'), h: ganz(k?.h, 50, 2000, 'Kartenhöhe'), flaechen: n(k.flaechen, 300).map(x => [art(x[0], /^(gruen|wasser)$/), z(x[1])]), haeuser: n(k.haeuser, 2000).map(z), wege: n(k.wege, 1000).map(x => [art(x[0], /^(haupt|neben|hof|pfad)$/), z(x[1])]), weg: z(k.weg), gasse: z(k.gasse), namen: n(k.namen, 40).map(x => [text(x[0], 40, 'Ein Straßenname'), ...z(x.slice(1, 4))]), sperre: k.sperre ? z(k.sperre).slice(0, 2) : null };
+};
 const kennung = () => Array.from(crypto.getRandomValues(new Uint8Array(18)), b => b.toString(16).padStart(2, '0')).join('');
 const gleich = (a, b) => { a = String(a); b = String(b); let d = a.length ^ b.length; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i % (b.length || 1)); return d === 0; };
 const normal = n => n.toLowerCase().replace(/\s+/g, ' ').trim();
@@ -129,7 +135,7 @@ export class Hof {
     if (was === 'einstellungen') {
       const e = await this.einst(), g = k.gruppen || e.gruppen;
       const neu = { ...e, design: ganz(k.design ?? e.design, 1, 6, 'Design'), preis: ganz(k.preis ?? e.preis, 0, 10000, 'Preis'), maxZutaten: ganz(k.maxZutaten ?? e.maxZutaten, 1, 8, 'Zutaten pro Pizza'), maxPizzen: ganz(k.maxPizzen ?? e.maxPizzen, 1, 6, 'Pizzen pro Bestellung'),
-        ueberTitel: text(k.ueberTitel ?? e.ueberTitel, 80, 'Die Überschrift'), ueberText: text(k.ueberText ?? e.ueberText, 1200, 'Der Text'), anfahrt: weg(k.anfahrt ?? e.anfahrt), zahlung: text(k.zahlung ?? e.zahlung, 120, 'Der Zahlungshinweis'),
+        ueberTitel: text(k.ueberTitel ?? e.ueberTitel, 80, 'Die Überschrift'), ueberText: text(k.ueberText ?? e.ueberText, 1200, 'Der Text'), anfahrt: weg(k.anfahrt ?? e.anfahrt, e.anfahrt), zahlung: text(k.zahlung ?? e.zahlung, 120, 'Der Zahlungshinweis'),
         gruppen: Object.fromEntries(['muss', 'fundament', 'haupt', 'zugabe'].map(i => [i, text(g[i], 24, 'Der Gruppenname') || EINSTELLUNGEN.gruppen[i]])) };
       await this.a.put('einstellungen', neu);
     } else if (was === 'zutat' || was === 'getraenk') {
@@ -148,6 +154,8 @@ export class Hof {
       const d = Array.isArray(k.bilder) ? k.bilder.slice(0, 4) : []; if (!d.length) nein('Kein Bild angekommen.');
       for (const b of d) if (typeof b !== 'string' || b.length > 160000 || !/^data:image\/(webp|png);base64,[A-Za-z0-9+/=]+$/.test(b)) nein('Dieses Bild ist zu groß oder hat das falsche Format.');
       const id = 'b-' + kennung().slice(0, 12); await this.a.put('bild:' + id, d); return { bild: id };
+    } else if (was === 'karte') {
+      const e = await this.einst(), karte = landkarte(k.karte); await this.a.put('karte', karte); await this.a.put('einstellungen', { ...e, anfahrt: weg(k.anfahrt ?? e.anfahrt, e.anfahrt) });
     } else if (was === 'termin') {
       const l = await this.termine(), alt = l.find(t => t.id === k.id); if (k.id && !alt) nein('Den Termin gibt es nicht mehr.', 404); const v = { ...(alt || {}), ...k };
       const neu = { id: alt?.id || 't' + kennung().slice(0, 8), titel: text(v.titel ?? '', 40, 'Der Titel'), datum: tag(v.datum, 'Datum'), von: zeit(v.von, 'Beginn'), bis: zeit(v.bis, 'Ende'), schluss: tag(String(v.schluss).slice(0, 10), 'Bestellschluss') + 'T' + zeit(String(v.schluss).slice(11, 16), 'Bestellschluss'), teiglinge: ganz(v.teiglinge, 0, 90, 'Teiglinge'), proSlot: ganz(v.proSlot, 1, 20, 'Pizzen pro Zeitfenster'), aktiv: v.aktiv !== false };
@@ -172,6 +180,7 @@ export class Hof {
     try {
       k = k && typeof k === 'object' && !Array.isArray(k) ? k : {};
       if (pfad === 'start') return { status: 200, daten: await this.start(x.jetzt) };
+      if (pfad === 'karte') return { status: 200, daten: { karte: await this.lies('karte', null) } };
       if (pfad === 'bestellen') return { status: 200, daten: await this.bestellen(k, x) };
       if (pfad === 'finden') return { status: 200, daten: await this.finden(k, x) };
       if (pfad === 'meine') { const { o, t } = await this.meine(k.token); return { status: 200, daten: this.gast(o, t, x.jetzt) }; }

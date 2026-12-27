@@ -41,7 +41,7 @@ export const EINSTELLUNGEN = {
   ueberTitel: 'Ein Ofen, ein Hof, ein paar Freunde.',
   ueberText: 'Ich bin Dani und ich rede zu viel über Teig. Der liegt 48 Stunden rum und wird dabei immer besser. Bei mir klappt das leider nicht.\n\nEine Größe, eine Soße, Tomaten aus San Marzano. Den Rest entscheidest du. Ich verurteile niemanden. Außer du fragst nach Ananas.',
   // Adresse trägt Dani im Admin-Bereich ein, sie gehört nicht ins öffentliche Repo
-  anfahrt: { strasse: '', ort: '', hinweis: '', punkte: [] },
+  anfahrt: { strasse: '', ort: '', hinweis: '', ueber: '', pin: null },
   zahlung: 'Bezahlt wird bar beim Abholen.',
 };
 export const TERMIN = { id: 'silvester', datum: '2026-12-31', von: '17:00', bis: '21:00', schluss: '2026-12-31T12:00', teiglinge: 30, proSlot: 2, aktiv: true, titel: '' };

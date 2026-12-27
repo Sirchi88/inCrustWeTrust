@@ -1,6 +1,6 @@
 // Bestellablauf für Gäste
 import { male, esc, bildUrl, calm, neuePizza, drauf, runter, stueck, pizzaHtml, flaeche, maleAlle, pfeile, kreisel, lade, datei, flasche, abfuellen } from './pizza.js';
-import { anfahrt } from './karte.js';
+import { anfahrt, setzeKarte } from './karte.js';
 import { backen } from './ofen.js';
 import { admin, adminSitzung } from './admin.js';
 
@@ -16,6 +16,8 @@ let mt; export const melde = t => { const m = $('#meldung'); m.textContent = t; 
 export const merke = { lies(k, s) { try { return JSON.parse(localStorage.getItem('hof-' + k)) ?? s; } catch { return s; } }, schreib(k, v) { try { v === null ? localStorage.removeItem('hof-' + k) : localStorage.setItem('hof-' + k, JSON.stringify(v)); } catch { } } };
 
 let D, seite = 'start', B, akt = 0, meine = null, uhrT, arbeitet = false, versatz = 0;
+const WA = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.600 15.100L2 22l5-1.300A10 10 0 1 0 12 2Zm0 2a8 8 0 1 1-4.300 14.700l-.4-.2-2.500.7.700-2.400-.3-.4A8 8 0 0 1 12 4ZM8.700 7.500c-.2 0-.5.1-.7.300-.3.300-.9.900-.9 2.100s.9 2.400 1 2.600c.1.200 1.800 2.800 4.400 3.800 2.200.9 2.600.7 3.100.6.500 0 1.500-.6 1.700-1.200.2-.6.2-1.100.2-1.200-.1-.1-.3-.2-.5-.3l-1.800-.9c-.2-.1-.4-.1-.6.1l-.8 1c-.1.200-.3.200-.5.100-.3-.1-1.100-.4-2-1.200-.8-.7-1.300-1.500-1.400-1.800-.1-.2 0-.4.100-.5l.4-.5.3-.4v-.5l-.8-1.900c-.2-.5-.4-.5-.6-.5Z"/></svg>';
+const einladung = () => { const t = D.termin, [d, z] = t.schluss.split('T'), text = `Am ${datum(t.datum)} läuft bei Dani der Pizzaofen!\n\nBau dir deine eigene Pizza, bevor ich alles alleine aufesse. Bestellen geht bis ${datum(d)}, ${z} Uhr:\n${window.hofApi ? '(hier steht später dein Link)' : location.origin + '/'}`; return `<a class="cta wa-k" href="https://wa.me/?text=${encodeURIComponent(text)}" target="_blank" rel="noopener">${WA}Per WhatsApp einladen</a>`; };
 const leer = () => ({ pizzen: [], getraenke: {}, durst: null, slot: null, name: merke.lies('name', ''), token: null });
 const Z = id => D.zutaten.find(z => z.id === id), G = id => D.getraenke.find(g => g.id === id);
 const preis = p => D.einst.preis + p.ids.reduce((s, i) => s + (Z(i)?.preis || 0), 0);
@@ -35,7 +37,7 @@ const ansicht = {
       <div class="big" aria-hidden="true">Pizza</div><div class="rad" id="rad" role="img" aria-label="So können die Pizzen aussehen">${['salami', 'schinken', 'mozzarella', 'diavolo'].map(p => `<span><img alt="" src="${datei(`img/p-${p}.webp`)}" draggable="false"></span>`).join('')}</div><img class="deko" alt="" src="${datei('img/basilikum0.webp')}">
       <div class="foot">${haupt}</div><div class="klein">${offen && da ? '<button class="link" id="los">Weitere Bestellung</button>' : ''}${t && !da ? '<button class="link" data-zu="finden">Ich habe schon bestellt</button>' : ''}</div></section>
       <section class="band"><div class="innen"><h2>${esc(D.einst.ueberTitel)}</h2><p class="abs">${esc(D.einst.ueberText)}</p><span class="sig">Dani</span></div></section>
-      ${D.wand?.length ? `<section class="wand"><h2>Wall of Pizza</h2><p>Das landet an diesem Abend alles im Ofen.</p><div>${wand().map(p => flaeche(p.z, p.s + p.i)).join('')}</div></section>` : ''}${anfahrt(D.einst.anfahrt)}<section class="gewinn"><button class="cta" id="gewinn">Gewinnspiel: Pizza for free</button></section>`;
+      ${D.wand?.length ? `<section class="wand"><h2>Wall of Pizza</h2><p>Das landet an diesem Abend alles im Ofen.</p><div>${wand().map(p => flaeche(p.z, p.s + p.i)).join('')}</div></section>` : ''}${anfahrt(D.einst.anfahrt)}${t && offen ? `<section class="einladen"><h2>Wer fehlt noch?</h2><p>Alleine essen kann jeder.</p>${einladung()}</section>` : ''}<section class="gewinn"><button class="cta" id="gewinn">Gewinnspiel: Pizza for free</button></section>`;
   },
   belegen() {
     const p = B.pizzen[akt], gr = D.einst.gruppen, muss = D.zutaten.filter(z => z.gruppe === 'muss');
@@ -87,7 +89,8 @@ function lege(id) {
   pfeile($('#plate'), p, D.zutaten, an ? id : null);
 }
 
-export async function neuLaden() { const v = await api('start'); D = v; versatz = v.jetzt - Date.now(); design(D.einst.design); return D; }
+let karteDa = false;
+export async function neuLaden() { const v = await api('start'); if (!karteDa && v.einst.anfahrt?.strasse) { try { setzeKarte((await api('karte')).karte); karteDa = true; } catch { } } D = v; versatz = v.jetzt - Date.now(); design(D.einst.design); return D; }
 async function holeMeine() { const t = merke.lies('token', null); if (!t) return meine = null; try { meine = await api('meine', { token: t }); if (meine.termin !== D.termin?.id) meine = null; } catch (e) { if (e.status === 404) merke.schreib('token', null); meine = null; } }
 export async function heim() { await neuLaden(); await holeMeine(); zeige('start'); }
 
@@ -147,7 +150,6 @@ function pin() {
 }
 
 app.addEventListener('input', e => { if (e.target.id === 'name') e.target.classList.remove('fehlt'); });
-app.addEventListener('click', e => { if (window.hofApi && e.target.closest('[data-route]') && D.einst.anfahrt?.strasse === 'Musterweg 1') { e.preventDefault(); melde('Das ist nur die Beispieladresse. Deine trägst du im Admin unter „Mehr“ ein.'); } });
 document.addEventListener('submit', async e => { if (e.target.id === 'form') absenden(e); if (e.target.id === 'such') { e.preventDefault(); try { meine = await api('finden', { name: $('#sname').value, code: $('#scode').value }); merke.schreib('token', meine.token); merke.schreib('name', meine.name); zeige('code'); } catch (f) { melde(f.message); } } });
 app.addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b || b.disabled || app.dataset.admin) return; const d = b.dataset;
