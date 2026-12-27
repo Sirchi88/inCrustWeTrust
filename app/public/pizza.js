@@ -55,9 +55,10 @@ export async function male(c, p, karte, b = true, nur = false) {
   const im = await Promise.all(alle.map(a => a[2])); g.clearRect(0, 0, n, n); if (teig) g.drawImage(teig, 0, 0, n, n);
   alle.forEach(([z, q], i) => { const e = im[i]; if (!e) return; const w = mass(z)[1] * f, h = w * e.height / e.width; g.save(); g.translate(q[0] * f, q[1] * f); g.rotate(q[2] * Math.PI / 180); g.drawImage(e, -w / 2, -h / 2, w, h); g.restore(); }); return c;
 }
-export const flaeche = (ids, saat = 1, px = 260) => `<canvas class="fl" width="${px}" height="${px}" data-ids="${esc(JSON.stringify(ids))}" data-saat="${saat}"></canvas>`;
+// roh: vor dem Bestellen, gebacken erst nach dem Ofen
+export const flaeche = (ids, saat = 1, px = 260, roh = false) => `<canvas class="fl" width="${px}" height="${px}" data-ids="${esc(JSON.stringify(ids))}" data-saat="${saat}"${roh ? ' data-roh="1"' : ''}></canvas>`;
 export function maleAlle(el, karte) {
-  const io = new IntersectionObserver(l => l.forEach(e => { if (e.isIntersecting) { io.unobserve(e.target); male(e.target, neuePizza(JSON.parse(e.target.dataset.ids), karte, +e.target.dataset.saat), karte); } }), { rootMargin: '200px' });
+  const io = new IntersectionObserver(l => l.forEach(e => { if (e.isIntersecting) { io.unobserve(e.target); male(e.target, neuePizza(JSON.parse(e.target.dataset.ids), karte, +e.target.dataset.saat), karte, !e.target.dataset.roh); } }), { rootMargin: '200px' });
   el.querySelectorAll('canvas.fl').forEach(c => io.observe(c));
 }
 

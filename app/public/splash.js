@@ -11,9 +11,9 @@ export async function splash(bereit, danach, farbe) {
   const nach = ms => new Promise(ok => { if (schnell) return ok(); const f = () => { clearTimeout(t); wecker.delete(f); ok(); }, t = setTimeout(f, ms); wecker.add(f); });
   s.onpointerdown = () => { schnell = true; A.forEach(a => a.finish()); [...wecker].forEach(f => f()); }; // Antippen überspringt
   const lg = s.querySelector('.logo'), w = s.querySelector('b');
-  an(lg, [{ transform: 'none', opacity: 1 }, { transform: 'none', opacity: 1, offset: .72, easing: 'ease-in' }, { transform: 'scale(.18)', opacity: 0 }], { duration: 800 });
-  an(w, [{ clipPath: 'inset(-10% 50%)' }, { clipPath: 'inset(-10% 0%)' }], { duration: 330, delay: 760, easing: HOCH });
-  try { await Promise.all([bereit, nach(1470)]); } catch (f) { weg(); throw f; }
+  an(lg, [{ transform: 'none', opacity: 1 }, { transform: 'none', opacity: 1, offset: .8, easing: 'ease-in' }, { transform: 'scale(.18)', opacity: 0 }], { duration: 1200 });
+  an(w, [{ clipPath: 'inset(-10% 50%)' }, { clipPath: 'inset(-10% 0%)' }], { duration: 330, delay: 1160, easing: HOCH });
+  try { await Promise.all([bereit, nach(2240)]); } catch (f) { weg(); throw f; }
   setTimeout(weg, 5000); // Notbremse: Die Seite geht auf jeden Fall auf
   const rot = document.createElement('div'); rot.className = 'sp-rot'; document.body.append(rot); A.push({ cancel: () => rot.remove(), finish() { } }); // hält das Rot hinter dem Kreis, wenn sich die Seite schon umfärbt
   const span = app.querySelector('#rad span'); if (!span) return weg();
