@@ -1,6 +1,7 @@
 // Bestellablauf für Gäste
 import { male, esc, bildUrl, calm, neuePizza, drauf, runter, stueck, pizzaHtml, flaeche, maleAlle, pfeile, kreisel, lade, datei, flasche, abfuellen } from './pizza.js';
 import { anfahrt, setzeKarte } from './karte.js';
+import { splash } from './splash.js';
 import { backen } from './ofen.js';
 import { admin, adminSitzung } from './admin.js';
 
@@ -27,7 +28,7 @@ const logo = '<span class="logo" role="img" aria-label="In Crust We Trust, Hof-P
 const pfeilZ = '<svg viewBox="0 0 26 26" aria-hidden="true"><path d="M16 5l-8 8 8 8" fill="none" stroke="currentColor" stroke-width="3"/></svg>';
 const pfeilW = '<svg viewBox="0 0 26 26" aria-hidden="true"><path d="M3 13h19M14 5l8 8-8 8" fill="none" stroke="currentColor" stroke-width="3"/></svg>';
 const kopf = (t, z) => `<header class="kopf"><button data-zu="${z}" aria-label="Zurück">${pfeilZ}</button><h1>${t}</h1><i></i></header>`;
-export const design = n => { document.body.className = 'd' + n; document.querySelector('meta[name=theme-color]')?.setAttribute('content', getComputedStyle(document.body).getPropertyValue('--b2').trim()); };
+export const design = n => { document.body.className = 'd' + n; if (!document.documentElement.classList.contains('splash')) document.querySelector('meta[name=theme-color]')?.setAttribute('content', getComputedStyle(document.body).getPropertyValue('--b2').trim()); };
 
 const ansicht = {
   start() {
@@ -88,7 +89,7 @@ function lege(id) {
   const r = box.getBoundingClientRect(), q = b.querySelector('i').getBoundingClientRect(), X = q.left + q.width / 2 - r.left, Y = q.top + q.height / 2 - r.top, f = r.width / 400, at = (x, y, a, s) => `translate(-50%,-50%) translate(${x}px,${y}px) rotate(${a}deg) scale(${s})`;
   if (an) { g.innerHTML = p.pos[id].map((s, i) => stueck(z, s, i, false)).join(''); if (!calm) [...g.children].forEach((e, i) => { const s = p.pos[id][i], dx = X - s[0] * f, dy = Y - s[1] * f; e.animate([{ transform: at(dx, dy, s[2] - 200, .5), opacity: 0 }, { opacity: 1, offset: .12 }, { transform: at(dx * .4, dy * .3 - 46, s[2] - 60, 1.6), offset: .6, easing: 'ease-in' }, { transform: at(0, 0, s[2], .9), offset: .88 }, { transform: at(0, 0, s[2], 1) }], { duration: 640, delay: i * 55, fill: 'backwards', easing: 'ease-out' }); }); }
   else [...g.children].forEach((e, i) => { if (calm) return e.remove(); const s = alt[i]; e.animate([{ transform: at(0, 0, s[2], 1) }, { transform: at(X - s[0] * f, Y - s[1] * f, s[2] + 180, .4), opacity: 0 }], { duration: 300, delay: i * 18, fill: 'forwards', easing: 'ease-in' }).onfinish = () => e.remove(); });
-  pfeile($('#plate'), p, D.zutaten, an ? id : null);
+  pfeile($('#plate'), p, D.zutaten, an ? id : null); if (an && !calm) setTimeout(() => { huepf($('#hint'), 1.12); $('.pz')?.animate([{ scale: '1' }, { scale: '1.035 .97' }, { scale: '1' }], { duration: 260, easing: 'ease-out' }); }, 600);
 }
 
 let karteDa = false;
@@ -96,16 +97,39 @@ export async function neuLaden() { const v = await api('start'); if (!karteDa &&
 async function holeMeine() { const t = merke.lies('token', null); if (!t) return meine = null; try { meine = await api('meine', { token: t }); if (meine.termin !== D.termin?.id) meine = null; } catch (e) { if (e.status === 404) merke.schreib('token', null); meine = null; } }
 export async function heim() { await neuLaden(); await holeMeine(); zeige('start'); }
 
+const huepf = (e, w = 1.4) => { if (!calm) e?.animate([{ transform: 'scale(1)' }, { transform: `scale(${w})` }, { transform: 'scale(1)' }], { duration: 320, easing: 'cubic-bezier(.3,1.6,.5,1)' }); };
+// Flasche fliegt im Bogen von der Bühne in die Übersicht, erst dort springt die Zahl um
+function flieg(el, von, ziel, src) {
+  const u = ziel.querySelector('u'), a = von.getBoundingClientRect(), z = ziel.getBoundingClientRect(), f = Object.assign(new Image(), { src, className: 'flug', alt: '' }), h = 150, b = h * a.width / a.height, x0 = a.left + a.width / 2, y0 = a.top + a.height * .5, x1 = z.left + z.width / 2, y1 = z.top + z.height * .45, F = [];
+  f.style.cssText = `width:${b}px;height:${h}px;margin:${-h / 2}px 0 0 ${-b / 2}px`; document.body.append(f);
+  for (let i = 0; i <= 14; i++) { const t = i / 14; F.push({ transform: `translate(${x0 + (x1 - x0) * t + Math.sin(t * Math.PI) * 60}px,${y0 + (y1 - y0) * t - Math.sin(t * Math.PI) * 70}px) scale(${1 - .62 * t}) rotate(${Math.sin(t * Math.PI) * 24}deg)`, opacity: t < .1 ? t * 10 : 1 }); }
+  f.animate(F, { duration: 480, easing: 'cubic-bezier(.4,.05,.7,.95)' }).onfinish = () => { f.remove(); if (el.isConnected) { el.zeig(); huepf(u, 1.5); } };
+}
+// Knopf wird beim Absenden zum Balken und dann zum Haken
+function sende(b) {
+  if (calm) return { fertig: async () => { }, zurueck() { } }; const o = document.createElement('div'), warte = ms => new Promise(r => setTimeout(r, ms)), t0 = performance.now(); o.className = 'sende'; o.setAttribute('role', 'status');
+  o.innerHTML = '<s style="--v:0;--d:.9s"></s><p></p>'; b.parentElement.append(o); const s = o.firstChild, p = o.lastChild, k = b.animate([{ transform: 'none', opacity: 1 }, { transform: 'scale(1,.2)', opacity: 1, offset: .85 }, { transform: 'scale(1,.2)', opacity: 0 }], { duration: 230, easing: 'cubic-bezier(.5,0,.7,.5)', fill: 'forwards' });
+  s.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 60, delay: 190, fill: 'backwards' }); setTimeout(() => s.style.setProperty('--v', .82), 230);
+  return {
+    async fertig(text) {
+      await warte(Math.max(0, 900 - performance.now() + t0)); s.style.setProperty('--d', '.2s'); s.style.setProperty('--v', 1); await warte(220);
+      s.animate([{ clipPath: 'inset(0 0% round 9px)', opacity: 1 }, { clipPath: 'inset(0 46% round 9px)', opacity: 0 }], { duration: 200, easing: 'ease-in', fill: 'forwards' }); await warte(150);
+      p.innerHTML = `<svg viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="26" fill="#1f6b38"/><path d="M15 27l8 8 15-17" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" pathLength="1" stroke-dasharray="1"/></svg>${esc(text)}`;
+      p.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 90, fill: 'forwards' }); p.firstChild.animate([{ transform: 'scale(.2)' }, { transform: 'none' }], { duration: 400, easing: 'cubic-bezier(.3,1.6,.5,1)' }); p.querySelector('path').animate([{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], { duration: 280, delay: 120, easing: 'ease-out', fill: 'backwards' }); await warte(850);
+    },
+    zurueck() { k.cancel(); o.remove(); }
+  };
+}
 // Flaschen für die Ofen-Szene: erst jede Sorte einmal, dann weitere, höchstens fünf
 const reihe = () => { const l = Object.entries(B.getraenke).filter(([i, n]) => n && G(i)?.bild), r = []; for (let k = 0; k < 12; k++) for (const [i, n] of l) if (n > k) r.push(flasche(G(i))); return r.slice(0, 5); };
 async function absenden(e) {
   e.preventDefault(); if (arbeitet) return; B.name = $('#name').value.trim(); if (!B.slot) return melde('Such dir noch eine Abholzeit aus.'); if (B.name.length < 2) { $('#name').classList.add('fehlt'); $('#name').focus(); return melde('Ohne Namen keine Pizza. Wer ist hier verfressen?'); }
-  arbeitet = true; $('#ab').disabled = true; const neu = !B.token;
+  arbeitet = true; $('#ab').disabled = true; const neu = !B.token, knopf = sende($('#ab'));
   try {
     const p0 = B.pizzen[0], flaschen = B.durst ? reihe() : [], o = await api('bestellen', { termin: D.termin.id, token: B.token || undefined, name: B.name, slot: B.slot, pizzen: B.pizzen.map(p => p.ids), getraenke: B.durst ? B.getraenke : {} });
-    merke.schreib('token', o.token); merke.schreib('name', B.name); merke.schreib('letzte', B.pizzen.map(p => p.ids)); meine = o; let zu; if (neu) { try { zu = await backen(p0, D.zutaten, flaschen); } catch (f) { console.warn(f); document.querySelector('.ofen')?.remove(); document.body.classList.remove('fest'); } }
-    B = leer(); zeige('code'); zu?.(); if (!neu) melde('Änderung gespeichert.'); neuLaden().catch(() => { });
-  } catch (f) { melde(f.message); if (f.status === 409) { try { const alt = B.slot; await neuLaden(); if (!D.termin) { zeige('start'); } else { for (const p of B.pizzen) for (const i of [...p.ids]) if (!Z(i)) runter(p, i); for (const i of Object.keys(B.getraenke)) if (!G(i)) delete B.getraenke[i]; const s = D.termin.slots.find(x => x.zeit === alt); if (!B.token && (!s || s.frei < B.pizzen.length)) B.slot = null; zeige('abholen', false); } } catch { } } else if ($('#ab')) $('#ab').disabled = false; }
+    merke.schreib('token', o.token); merke.schreib('name', B.name); merke.schreib('letzte', B.pizzen.map(p => p.ids)); meine = o; await knopf.fertig(neu ? 'Ist im Ofen!' : 'Gespeichert!'); let zu; if (neu) { try { zu = await backen(p0, D.zutaten, flaschen); } catch (f) { console.warn(f); document.querySelector('.ofen')?.remove(); document.body.classList.remove('fest'); } }
+    B = leer(); zeige('code'); zu?.(); neuLaden().catch(() => { });
+  } catch (f) { knopf.zurueck(); melde(f.message); if (f.status === 409) { try { const alt = B.slot; await neuLaden(); if (!D.termin) { zeige('start'); } else { for (const p of B.pizzen) for (const i of [...p.ids]) if (!Z(i)) runter(p, i); for (const i of Object.keys(B.getraenke)) if (!G(i)) delete B.getraenke[i]; const s = D.termin.slots.find(x => x.zeit === alt); if (!B.token && (!s || s.frei < B.pizzen.length)) B.slot = null; zeige('abholen', false); } } catch { } } else if ($('#ab')) $('#ab').disabled = false; }
   arbeitet = false;
 }
 export const frage = (t, text, ja) => new Promise(ok => { const d = document.createElement('dialog'); d.innerHTML = `<h2>${esc(t)}</h2><p>${esc(text)}</p><div class="zwei"><button class="still" value="0">Nein</button><button class="cta" value="1">${esc(ja)}</button></div>`; document.body.append(d); d.onclick = e => { const b = e.target.closest('button'); if (b) d.close(b.value); }; d.onclose = () => { ok(d.returnValue === '1'); d.remove(); }; d.showModal(); });
@@ -145,7 +169,7 @@ function gewinnspiel() {
 }
 
 /* Geheimer Eingang: Logo lange drücken */
-function lange() { const l = $('.logo'); let t; l.onpointerdown = () => { t = setTimeout(pin, 750); }; l.onpointerup = l.onpointerleave = l.onpointercancel = () => clearTimeout(t); l.oncontextmenu = e => e.preventDefault(); }
+function lange() { const l = app.querySelector('.logo'); let t; l.onpointerdown = () => { t = setTimeout(pin, 750); }; l.onpointerup = l.onpointerleave = l.onpointercancel = () => clearTimeout(t); l.oncontextmenu = e => e.preventDefault(); }
 function pin() {
   if (adminSitzung()) return admin(app); const d = document.createElement('dialog'); d.innerHTML = '<form><h2>Chefsache</h2><p>Code eingeben</p><input id="pin" type="password" inputmode="numeric" autocomplete="off" maxlength="12" aria-label="Code"><p class="f" role="alert"></p><div class="zwei"><button type="button" class="still">Abbrechen</button><button class="cta">Rein</button></div></form>'; document.body.append(d); d.onclose = () => d.remove(); d.querySelector('.still').onclick = () => d.close();
   d.querySelector('form').onsubmit = async e => { e.preventDefault(); const i = d.querySelector('input'); try { const r = await api('admin/login', { pin: i.value }); merke.schreib('sitzung', r.sitzung); d.close(); clearInterval(uhrT); admin(app); } catch (f) { d.querySelector('.f').textContent = f.message; i.value = ''; i.focus(); } }; d.showModal();
@@ -174,7 +198,7 @@ app.addEventListener('click', async e => {
   if (d.durst) { B.durst = d.durst === '1'; if (!B.durst) B.getraenke = {}; const y = scrollY; zeige('korb', false); scrollTo(0, y); if (B.durst) app.querySelector('.ks').scrollIntoView({ behavior: calm ? 'auto' : 'smooth' }); return; }
   if (d.tr) return $('.ks').geh(+d.tr); if (d.dr) return $('.ks').geh(trink + +d.dr);
   if (d.loe) { delete B.getraenke[d.loe]; $('.ks').zeig(); $('#su').textContent = euro(summe()); return; }
-  if (d.pm) { const id = D.getraenke[trink].id, n = Math.min(12, Math.max(0, (B.getraenke[id] || 0) + +d.pm)); n ? B.getraenke[id] = n : delete B.getraenke[id]; $('.ks').zeig(); $('#su').textContent = euro(summe()); return; }
+  if (d.pm) { const id = D.getraenke[trink].id, n = Math.min(12, Math.max(0, (B.getraenke[id] || 0) + +d.pm)), el = $('.ks'), ziel = el.querySelectorAll('[data-tr]')[trink], u = ziel.querySelector('u'), alt = u.textContent, mehr = n > (B.getraenke[id] || 0); n ? B.getraenke[id] = n : delete B.getraenke[id]; el.zeig(); if (mehr && !calm && G(id).bild) { const v = el.querySelectorAll('.flp .flb'), q = [...v].find(e => e.dataset.fl === id); if (q) { u.textContent = alt; flieg(el, q, ziel, q.src); } } $('#su').textContent = euro(summe()); return; }
   if (b.id === 'zurzeit') { if (D.getraenke.length && B.durst === null) { app.querySelector('.drink').scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'center' }); return melde('Kurz noch: Was zu trinken?'); } return zeige('abholen'); }
   if (d.slot) { B.slot = d.slot; app.querySelectorAll('[data-slot]').forEach(x => x.setAttribute('aria-pressed', x === b)); return; }
   if (b.id === 'kal') { if (window.hofApi) return melde('Das klappt erst auf der echten Seite.'); location.href = `/api/kalender.ics?d=${meine.ics.d}&t=${meine.ics.t}`; return; }
@@ -183,5 +207,5 @@ app.addEventListener('click', async e => {
 });
 addEventListener('resize', () => { $('.ks')?.zeig?.(); if (seite === 'belegen' && !app.dataset.admin && $('#plate')) pfeile($('#plate'), B.pizzen[akt], D.zutaten); });
 document.fonts?.ready.then(() => { if (seite === 'belegen' && $('#plate')) pfeile($('#plate'), B.pizzen[akt], D.zutaten); });
-document.addEventListener('visibilitychange', () => { if (!document.hidden && seite === 'start' && !app.dataset.admin && D) heim().catch(() => { }); });
-heim().then(() => { if (location.hash === '#admin' && adminSitzung()) { clearInterval(uhrT); admin(app); } }).catch(f => { app.innerHTML = `<div class="laden"><p>${esc(f.message)}<br><button class="link" id="neu">Neu laden</button></p></div>`; });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && !$('#splash') && seite === 'start' && !app.dataset.admin && D) heim().catch(() => { }); });
+const start = heim(); splash(start, () => { if (D) design(D.einst.design); if ($('#rad')) kreisel($('#rad')); }).then(() => { if (location.hash === '#admin' && adminSitzung()) { clearInterval(uhrT); admin(app); } }).catch(f => { app.innerHTML = `<div class="laden"><p>${esc(f.message)}<br><button class="link" id="neu">Neu laden</button></p></div>`; });
