@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hof-Pizza App-Icons</title>
+<meta name="claude:search" content="Zwanzig Entwürfe für das App-Icon der Hof-Pizza-Bestellseite, von Pizzafotos über das Logo bis zu gezeichneten Motiven. Antippen setzt ein Icon oben auf einen nachgebauten Handy-Startbildschirm, so sieht man es in echter Größe zwischen anderen Apps.">
+<style>/*DATEN*/
+*{box-sizing:border-box;min-width:0}html{-webkit-text-size-adjust:100%}
+body{margin:0;background:#eedfc2;color:#2a1a12;font:16px/1.4 Archivo,system-ui,sans-serif;overflow-x:clip}
+#hs{position:sticky;top:0;z-index:2;background:linear-gradient(160deg,#5b7f86,#2c4a55 55%,#1d3038);box-shadow:0 6px 18px #2a1a1255;padding:18px 0 12px}
+#hs>div{display:grid;grid-template-columns:repeat(4,60px);justify-content:space-between;gap:12px 0;width:min(100% - 48px,350px);margin:auto}
+#hs span{display:block;text-align:center;color:#fff;font-size:12px;line-height:1.3;white-space:nowrap}#hs i,#hs img{display:grid;place-items:center;width:60px;height:60px;border-radius:14px;margin-bottom:4px}#hs i svg{width:34px;height:34px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}#hs img{box-shadow:0 2px 8px #0005}
+main{max-width:1080px;margin:auto;padding:20px 16px 34px}h1{font:400 34px/1.05 Anton,Impact,sans-serif;text-transform:uppercase;margin:0}main>p{margin:6px 0 0;max-width:40em}h2{font:400 24px/1.1 Anton,Impact,sans-serif;text-transform:uppercase;color:#c62a18;margin:30px 0 12px}
+.g{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(150px,44%),1fr));gap:22px 16px}
+button{display:block;align-self:start;border:0;background:none;padding:0;color:inherit;font:inherit;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:scale .15s}button:active{scale:.97}button img{display:block;width:100%;height:auto;aspect-ratio:1;border-radius:22.5%;box-shadow:0 10px 20px #5a371a45}button[aria-pressed=true] img{outline:4px solid #c62a18;outline-offset:4px}button:focus-visible{outline:3px solid #2b6cff;outline-offset:6px;border-radius:12px}
+button span{display:grid;grid-template-columns:auto 1fr;gap:0 9px;align-items:center;margin-top:12px}button b{font:400 30px/1 Anton,Impact,sans-serif;color:#c62a18}button strong{font-size:16px;line-height:1.2}
+@media(prefers-reduced-motion:reduce){button{transition:none}}
+</style></head><body>
+<div id="hs" role="img" aria-label="Startbildschirm mit dem gewählten Icon"><div></div></div>
+<main><h1>Such dir dein Icon aus</h1><p>Tipp eins an, dann liegt es oben auf dem Startbildschirm, ungefähr so groß wie in echt.</p><div id="l"></div></main>
+<script>{
+const B=/*BILDER*/;
+const G=[['Echte Pizza',['Pizza-Aufgang','Volle Ladung','Ein Stück fehlt','Das Stück','Ganz nah dran','Feuertaufe','Blick in den Ofen','Basilikum','Pizzamond']],['Dein Logo',['Logo pur','Logo mit Basilikum','In den Teig gebrannt','Goldsiegel']],['Gezeichnet',['Pizza-Plakat','Hof bei Nacht','Kacheln','Heiliges Stück','Kirchenfenster','Goldmünze','Neonschild']]];
+const $=s=>document.querySelector(s),p=(f,n,d)=>`<span><i style="background:${f}"><svg viewBox="0 0 24 24">${d}</svg></i>${n}</span>`;
+$('#hs>div').innerHTML=[p('#e9edf0','Kalender','<g stroke="#c0392b"><path d="M4 9h16M8 3v4M16 3v4"/><rect x="4" y="5" width="16" height="15" rx="2"/></g>'),p('linear-gradient(#5fa8e8,#2f6fc4)','Wetter','<circle cx="9" cy="9" r="3.5"/><path d="M8 19h9a3.5 3.5 0 0 0 0-7 5 5 0 0 0-9 2.500A2.300 2.300 0 0 0 8 19z"/>'),p('#6b7480','Kamera','<rect x="3" y="7" width="18" height="13" rx="3"/><path d="M8 7l1.500-3h5L16 7"/><circle cx="12" cy="13.500" r="3.500"/>'),p('linear-gradient(#59c96b,#259a3e)','Telefon','<path d="M6 3l3 1 1 4-2 2a13 13 0 0 0 6 6l2-2 4 1 1 3c-1 3-4 3-6 2A20 20 0 0 1 4 9C3 7 3 4 6 3z"/>'),p('linear-gradient(#f5a742,#e07b1c)','Notizen','<path d="M6 3h12v18H6zM9 8h6M9 12h6M9 16h3"/>'),'<span><img id="wahl" alt="">Hof-Pizza</span>',p('linear-gradient(#a06be0,#6a3bb8)','Musik','<path d="M9 18V5l10-2v13"/><circle cx="6.500" cy="18" r="2.500"/><circle cx="16.500" cy="16" r="2.500"/>'),p('#3b4148','Uhr','<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>')].join('');
+let n=0;$('#l').innerHTML=G.map(([g,l])=>`<h2>${g}</h2><div class="g">${l.map(t=>`<button data-i="${n}"><img alt="" src="${B[n]}"><span><b>${++n}</b><strong>${t}</strong></span></button>`).join('')}</div>`).join('');
+const setze=i=>{$('#wahl').src=B[i];document.querySelectorAll('[data-i]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.i==i));try{sessionStorage.setItem('icon',i)}catch{}};
+$('#l').onclick=e=>{const b=e.target.closest('button');if(b)setze(+b.dataset.i)};let s=0;try{s=+sessionStorage.getItem('icon')||0}catch{}setze(B[s]?s:0);
+}</script></body></html>
