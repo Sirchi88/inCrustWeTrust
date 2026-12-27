@@ -9,6 +9,8 @@ export const ZUTATEN = [
   z('salami', 'haupt', 'Salami', 'Der sichere Hafen für Entscheidungsschwache.', 40, 'g'),
   z('scharf', 'haupt', 'Scharfe Salami', 'Brennt zweimal.', 40, 'g'),
   z('schinken', 'haupt', 'Schinken', 'Das Schwein ist nicht umsonst gestorben.', 40, 'g'),
+  // Wartet noch auf sein Bild und wird danach im Admin-Bereich eingeschaltet
+  z('thunfisch', 'haupt', 'Thunfisch', 'Um die halbe Welt geschwommen. Für deine Pizza.', 40, 'g', { aktiv: false, bild: '' }),
   z('pilze', 'haupt', 'Champignons', 'Die legalen.', 35, 'g'),
   z('zwiebeln', 'haupt', 'Zwiebeln', 'Endlich ein Grund zum Heulen.', 20, 'g'),
   z('paprika', 'haupt', 'Paprika', 'Damit du sagen kannst, es war Gemüse dabei.', 35, 'g'),
@@ -52,3 +54,11 @@ export const EINSTELLUNGEN = {
 const r = (id, name, raum, kalt, notiz) => ({ id, name, gewicht: 250, wasser: 65, salz: 2.8, hefe: .2, art: 'frisch', auto: true, raum, temp: 21, kalt, weitere: [], notiz });
 export const REZEPTE = { aktiv: 'r48', liste: [r('r48', '48 Stunden', 6, 42, 'Lange kalte Gare, viel Geschmack.'), r('r24', 'Über Nacht', 6, 18, 'Am Vorabend kneten, am nächsten Tag backen.'), r('r8', 'Am selben Tag', 8, 0, 'Morgens kneten, abends backen.')] };
 export const TERMIN = { id: 'silvester', datum: '2026-12-31', von: '17:00', bis: '21:00', schluss: '2026-12-31T12:00', teiglinge: 30, proSlot: 2, aktiv: true, titel: '' };
+// Ungefähre Einkaufspreise, Richtwerte Ende 2026: Cent je Packung, Inhalt in der Einheit der Zutat. z Zutat, g Getränk, t Teig. Dani passt sie im Admin-Bereich an.
+const e = (p, m) => ({ p, m });
+export const PREISE = {
+  't-mehl': e(229, 1000), 't-salz': e(49, 500), 't-hefe-frisch': e(25, 42), 't-hefe-trocken': e(20, 7),
+  'z-sosse': e(249, 400), 'z-kaese': e(850, 1000), 'z-parmesan': e(449, 200), 'z-gorgonzola': e(299, 200), 'z-salami': e(199, 100), 'z-scharf': e(229, 100), 'z-schinken': e(159, 125), 'z-thunfisch': e(139, 130), 'z-pilze': e(199, 400), 'z-zwiebeln': e(129, 1000), 'z-paprika': e(299, 500), 'z-peperoni': e(179, 15), 'z-oliven': e(179, 150), 'z-spinat': e(179, 200),
+  'z-basilikum': e(179, 40), 'z-rucola': e(119, 125), 'z-knoblauch': e(79, 10), 'z-knobioel': e(399, 250), 'z-chilioel': e(449, 250), 'z-pesto': e(249, 190),
+  'g-cola': e(85, 1), 'g-spezi': e(85, 1), 'g-spezi2': e(95, 1), 'g-energy': e(120, 1), 'g-sprudel': e(50, 1), 'g-still': e(50, 1), 'g-helles': e(95, 1), 'g-alkfrei': e(95, 1), 'g-schorle': e(90, 1), 'g-rotwein': e(600, 1), 'g-tiramisu': e(150, 1),
+};

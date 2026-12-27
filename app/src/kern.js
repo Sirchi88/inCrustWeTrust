@@ -1,5 +1,5 @@
 // Kern der Bestellseite: alle Regeln, unabhängig von Cloudflare. "ablage" ist ein einfacher Schlüssel-Wert-Speicher.
-import { ZUTATEN, GETRAENKE, EINSTELLUNGEN, REZEPTE, TERMIN } from './start.js';
+import { ZUTATEN, GETRAENKE, EINSTELLUNGEN, REZEPTE, TERMIN, PREISE } from './start.js';
 
 export const ortszeit = ms => new Date(ms).toLocaleString('sv-SE', { timeZone: 'Europe/Berlin' }).replace(' ', 'T'); // 2026-12-31T17:00:00
 export const inMs = lokal => { const w = Date.parse(lokal.slice(0, 16) + ':00Z'); let t = w; for (let i = 0; i < 2; i++) t = w - (Date.parse(ortszeit(t) + 'Z') - t); return t; };
@@ -20,8 +20,8 @@ const landkarte = k => {
   return { w: ganz(k?.w, 50, 2000, 'Kartenbreite'), h: ganz(k?.h, 50, 2000, 'Kartenhöhe'), flaechen: n(k.flaechen, 300).map(x => [art(x[0], /^(gruen|wasser)$/), z(x[1])]), haeuser: n(k.haeuser, 2000).map(z), wege: n(k.wege, 1000).map(x => [art(x[0], /^(haupt|neben|hof|pfad)$/), z(x[1])]), weg: z(k.weg), gasse: z(k.gasse), namen: n(k.namen, 40).map(x => [text(x[0], 40, 'Ein Straßenname'), ...z(x.slice(1, 4))]), sperre: k.sperre ? z(k.sperre).slice(0, 2) : null };
 };
 const rezept = (r, id) => { const p = (v, max, was) => Math.round(zahl(v, 0, max, was) * 1000) / 1000; return { id, name: text(r?.name, 40, 'Der Name') || nein('Wie soll das Rezept heißen?'), gewicht: Math.round(zahl(r.gewicht, 50, 2000, 'Gewicht pro Teigling') * 100) / 100, wasser: p(r.wasser, 200, 'Wasser'), salz: p(r.salz, 20, 'Salz'), hefe: p(r.hefe, 20, 'Hefe'), art: muster(r.art, /^(frisch|trocken)$/, 'Die Hefe'), auto: r.auto === true, raum: ganz(r.raum, 0, 48, 'Stunden bei Raumtemperatur'), temp: ganz(r.temp, 15, 32, 'Temperatur'), kalt: ganz(r.kalt, 0, 96, 'Stunden im Kühlschrank'), weitere: (Array.isArray(r.weitere) ? r.weitere : []).slice(0, 8).map(w => ({ name: text(w?.name, 28, 'Die Zutat') || nein('Eine Zutat hat keinen Namen.'), p: p(w.p, 200, 'Menge') })), notiz: text(r.notiz, 400, 'Die Notiz') }; };
-// Einzelne Wörter im Spruch: i Nummer des Wortes, f fett, u unterstrichen, c Farbe
-const worte = l => (Array.isArray(l) ? l.slice(0, 50) : []).map(w => ({ i: ganz(w?.i, 0, 89, 'Das Wort'), f: w.f === true, u: w.u === true, c: w.c ? muster(w.c, /^#[0-9a-f]{6}$/i, 'Die Schriftfarbe') : '' })).filter(w => w.f || w.u || w.c);
+// Einzelne Wörter im Spruch: i Nummer des Wortes, f fett, u unterstrichen, c Farbe, s eigene Schriftart
+const worte = l => (Array.isArray(l) ? l.slice(0, 50) : []).map(w => ({ i: ganz(w?.i, 0, 89, 'Das Wort'), f: w.f === true, u: w.u === true, c: w.c ? muster(w.c, /^#[0-9a-f]{6}$/i, 'Die Schriftfarbe') : '', ...(w.s ? { s: muster(w.s, /^(archivo|anton|caveat)$/, 'Die Schriftart') } : {}) })).filter(w => w.f || w.u || w.c || w.s);
 // Schrift je Zutat für Name und Spruch: s Schriftart, f fett, u unterstrichen, c eigene Farbe
 const schrift = s => { if (!s || typeof s !== 'object') return {}; const e = t => t && typeof t === 'object' ? { s: muster(t.s, /^(archivo|anton|caveat)$/, 'Die Schriftart'), f: t.f === true, u: t.u === true, c: t.c ? muster(t.c, /^#[0-9a-f]{6}$/i, 'Die Schriftfarbe') : '' } : null, n = e(s.name), p = e(s.spruch), w = worte(s.worte); return n || p || w.length ? { stil: { ...(n ? { name: n } : {}), ...(p ? { spruch: p } : {}), ...(w.length ? { worte: w } : {}) } } : {}; };
 const kennung = () => Array.from(crypto.getRandomValues(new Uint8Array(18)), b => b.toString(16).padStart(2, '0')).join('');
@@ -35,10 +35,17 @@ export class Hof {
   async lies(k, sonst) { return (await this.a.get(k)) ?? structuredClone(sonst); }
   async liste(p) { return [...(await this.a.list({ prefix: p })).values()]; }
   einst() { return this.lies('einstellungen', EINSTELLUNGEN); }
-  zutaten() { return this.lies('zutaten', ZUTATEN); }
+  // Neue Zutaten aus dem Startbestand kommen genau einmal dazu. Was Dani danach löscht, bleibt gelöscht.
+  async zutaten() {
+    const l = await this.a.get('zutaten'); if (await this.a.get('stand')) return l ?? structuredClone(ZUTATEN);
+    await this.a.put('stand', 1); if (!l) return structuredClone(ZUTATEN);
+    if (!l.some(z => z.id === 'thunfisch' || normal(z.name) === 'thunfisch')) { const i = l.findIndex(z => z.id === 'schinken'); l.splice(i < 0 ? l.length : i + 1, 0, structuredClone(ZUTATEN.find(z => z.id === 'thunfisch'))); await this.a.put('zutaten', l); } return l;
+  }
   getraenke() { return this.lies('getraenke', GETRAENKE); }
   rezepte() { return this.lies('rezepte', REZEPTE); }
   termine() { return this.lies('termine', [TERMIN]); }
+  // Einkaufspreise: eigene gehen vor. Ein Richtwert gilt nur, solange die Zutat noch dieselbe Einheit hat. Gäste bekommen sie nie zu sehen.
+  async preise() { const r = structuredClone(PREISE); for (const z of await this.zutaten()) if (ZUTATEN.find(y => y.id === z.id)?.einheit !== z.einheit) delete r['z-' + z.id]; return { ...r, ...await this.lies('preise', {}) }; }
 
   // Fehlversuche begrenzen. Bleibt gespeichert, auch wenn der Server schläft.
   async bremse(art, wer, max, minuten, jetzt, zaehlen) {
@@ -47,7 +54,18 @@ export class Hof {
     if (zaehlen) await this.a.put(k, { n: n + 1, bis: n ? b.bis : jetzt + minuten * 6e4 });
   }
 
-  async naechster(jetzt) { const h = ortszeit(jetzt).slice(0, 10); return (await this.termine()).filter(t => t.aktiv && t.datum >= h).sort((a, b) => (a.datum + a.von).localeCompare(b.datum + b.von))[0]; }
+  async kommende(jetzt) { const h = ortszeit(jetzt).slice(0, 10); return (await this.termine()).filter(t => t.aktiv && t.datum >= h).sort((a, b) => (a.datum + a.von).localeCompare(b.datum + b.von)); }
+  async naechster(jetzt) { return (await this.kommende(jetzt))[0]; }
+  // Welchen Abend darf dieser Gast sehen? Geschlossene Abende nur mit Codewort oder mit einer eigenen Bestellung dafür.
+  async sicht(k, x) {
+    const l = await this.kommende(x.jetzt), frei = l.find(t => !t.wort), geheim = l.filter(t => t.wort); let t, falsch = false;
+    if (geheim.length && typeof k.wort === 'string' && k.wort) {
+      let gesperrt = false; try { await this.bremse('wort', x.ip, 10, 15, x.jetzt, false); } catch { gesperrt = true; }
+      if (!gesperrt) t = geheim.find(g => gleich(normal(g.wort), normal(k.wort.slice(0, 60)))); if (!t) { falsch = true; if (!gesperrt) await this.bremse('wort', x.ip, 10, 15, x.jetzt, true); }
+    }
+    if (!t && k.token) { try { const m = await this.meine(k.token); t = l.find(g => g.id === m.t.id); } catch (f) { if (!(f instanceof Fehler)) throw f; } }
+    return { t: (k.offen && frei) || t || frei, falsch, zu: !t && !frei && geheim.length > 0, beide: !!(t && frei && t !== frei) };
+  }
   offen(t, jetzt) { return ortszeit(jetzt).slice(0, 16) < t.schluss; }
   async lage(t, e, jetzt, ohne) {
     const best = (await this.liste(`best:${t.id}:`)).filter(o => lebt(o) && o.id !== ohne), je = {};
@@ -57,11 +75,11 @@ export class Hof {
     return { best, slots, rest: Math.max(0, t.teiglinge - best.reduce((s, o) => s + o.pizzen.length, 0)) };
   }
 
-  async start(jetzt) {
-    const e = await this.einst(), t = await this.naechster(jetzt), aus = { einst: e, zutaten: (await this.zutaten()).filter(z => z.aktiv || z.fix), getraenke: (await this.getraenke()).filter(g => g.aktiv && (!g.nach || e.nachspeise)), termin: null, jetzt };
+  async start(k, x) {
+    const jetzt = x.jetzt, e = await this.einst(), { t, falsch, zu, beide } = await this.sicht(k, x), aus = { ...(falsch ? { falsch } : {}), ...(zu ? { zu } : {}), ...(beide ? { beide } : {}), einst: e, zutaten: (await this.zutaten()).filter(z => z.aktiv || z.fix), getraenke: (await this.getraenke()).filter(g => g.aktiv && (!g.nach || e.nachspeise)), termin: null, jetzt };
     if (t) {
       const l = await this.lage(t, e, jetzt), frei = Math.max(0, ...l.slots.map(s => s.frei));
-      aus.termin = { id: t.id, datum: t.datum, von: t.von, bis: t.bis, schluss: t.schluss, titel: t.titel, beginn: inMs(`${t.datum}T${t.von}`), ende: inMs(`${t.datum}T${t.bis}`), offen: this.offen(t, jetzt), slots: l.slots, max: Math.min(e.maxPizzen, l.rest, frei) };
+      aus.termin = { id: t.id, datum: t.datum, von: t.von, bis: t.bis, schluss: t.schluss, titel: t.titel, ...(t.wort ? { privat: true } : {}), beginn: inMs(`${t.datum}T${t.von}`), ende: inMs(`${t.datum}T${t.bis}`), offen: this.offen(t, jetzt), slots: l.slots, max: Math.min(e.maxPizzen, l.rest, frei) };
       aus.wand = l.best.flatMap(o => o.pizzen.map((p, i) => ({ z: p.z.map(x => x.id), s: [...o.id].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 9973, 7), i }))).sort((a, b) => a.s - b.s);
     }
     return aus;
@@ -97,7 +115,7 @@ export class Hof {
   async bestellen(k, x) {
     const e = await this.einst(); let alt = null, t;
     if (k.token) { const m = await this.meine(k.token); alt = m.o; t = m.t; if (alt.status !== 'neu') nein('Diese Bestellung lässt sich nicht mehr ändern.', 409); }
-    else { t = await this.naechster(x.jetzt); if (!t || t.id !== k.termin) nein('Der Termin hat sich geändert. Lade die Seite bitte neu.', 409); await this.bremse('best', x.ip, 12, 60, x.jetzt, false); }
+    else { t = (await this.sicht({ ...k, offen: false }, x)).t; if (t && t.id !== k.termin) t = (await this.sicht({ ...k, offen: true }, x)).t; if (!t || t.id !== k.termin) nein('Der Termin hat sich geändert. Lade die Seite bitte neu.', 409); await this.bremse('best', x.ip, 12, 60, x.jetzt, false); }
     if (!this.offen(t, x.jetzt)) nein('Bestellschluss war leider schon. Frag Dani direkt.', 409);
     const neu = await this.pruefe(k, e, alt), l = await this.lage(t, e, x.jetzt, alt?.id), n = neu.pizzen.length;
     if (l.rest < n) nein(l.rest ? 'So viele Teiglinge sind nicht mehr da.' : 'Ausverkauft! Alle Teiglinge sind weg.', 409);
@@ -115,7 +133,7 @@ export class Hof {
   }
   async finden(k, x) {
     const code = Number(k.code), name = normal(text(k.name, 40, 'Der Name')); await this.bremse('code', x.ip, 8, 15, x.jetzt, false);
-    const t = await this.naechster(x.jetzt), o = t && (await this.liste(`best:${t.id}:`)).find(y => y.code === code && normal(y.name) === name);
+    let t, o; for (t of await this.kommende(x.jetzt)) if (o = (await this.liste(`best:${t.id}:`)).find(y => y.code === code && normal(y.name) === name)) break;
     if (!o) { await this.bremse('code', x.ip, 8, 15, x.jetzt, true); nein('Name und Code passen nicht zusammen.', 404); } return this.gast(o, t, x.jetzt);
   }
   async storno(k, x) {
@@ -134,7 +152,7 @@ export class Hof {
     return { sitzung: s };
   }
   async darf(x) { const s = typeof x.sitzung === 'string' && /^[0-9a-f]{36}$/.test(x.sitzung) && await this.a.get('sitzung:' + x.sitzung); if (!s || s.bis < x.jetzt || !x.pin || s.pin !== await fingerabdruck(x.pin)) nein('Bitte neu anmelden.', 401); }
-  async alles(x) { return { einst: await this.einst(), zutaten: await this.zutaten(), getraenke: await this.getraenke(), rezepte: await this.rezepte(), termine: (await this.termine()).sort((a, b) => a.datum.localeCompare(b.datum)), bestellungen: (await this.liste('best:')).map(({ token, ...o }) => o).sort((a, b) => (a.slot + a.erstellt).localeCompare(b.slot + b.erstellt)), aktuell: (await this.naechster(x.jetzt))?.id ?? null, jetzt: x.jetzt, heute: ortszeit(x.jetzt).slice(0, 16) }; }
+  async alles(x) { return { einst: await this.einst(), zutaten: await this.zutaten(), getraenke: await this.getraenke(), rezepte: await this.rezepte(), preise: await this.preise(), termine: (await this.termine()).sort((a, b) => a.datum.localeCompare(b.datum)), bestellungen: (await this.liste('best:')).map(({ token, ...o }) => o).sort((a, b) => (a.slot + a.erstellt).localeCompare(b.slot + b.erstellt)), aktuell: (await this.naechster(x.jetzt))?.id ?? null, jetzt: x.jetzt, heute: ortszeit(x.jetzt).slice(0, 16) }; }
 
   async admin(was, k, x) {
     if (was === 'abmelden') { await this.a.delete('sitzung:' + x.sitzung); return {}; }
@@ -166,11 +184,14 @@ export class Hof {
     } else if (was === 'rezept-aktiv' || was === 'rezept-loeschen') {
       const q = await this.rezepte(); if (!q.liste.some(r => r.id === k.id)) nein('Das Rezept gibt es nicht mehr.', 404);
       if (was === 'rezept-aktiv') q.aktiv = k.id; else { if (q.liste.length < 2) nein('Ein Rezept muss bleiben.'); q.liste = q.liste.filter(r => r.id !== k.id); if (q.aktiv === k.id) q.aktiv = q.liste[0].id; } await this.a.put('rezepte', q);
+    } else if (was === 'preise') {
+      const alt = await this.lies('preise', {}), l = Object.entries(k.preise && typeof k.preise === 'object' ? k.preise : {}); if (l.length > 150 || Object.keys(alt).length > 300) nein('Das sind zu viele Preise.');
+      for (const [i, v] of l) alt[muster(i, /^[zgt]-[\p{L}\p{N} .,()&-]{1,40}$/u, 'Die Zutat')] = v ? { p: ganz(v.p, 0, 100000, 'Preis'), m: zahl(v.m, .01, 100000, 'Packungsgröße') } : null; await this.a.put('preise', alt);
     } else if (was === 'karte') {
       const e = await this.einst(), karte = landkarte(k.karte); await this.a.put('karte', karte); await this.a.put('einstellungen', { ...e, anfahrt: weg(k.anfahrt ?? e.anfahrt, e.anfahrt) });
     } else if (was === 'termin') {
       const l = await this.termine(), alt = l.find(t => t.id === k.id); if (k.id && !alt) nein('Den Termin gibt es nicht mehr.', 404); const v = { ...(alt || {}), ...k };
-      const neu = { id: alt?.id || 't' + kennung().slice(0, 8), titel: text(v.titel ?? '', 40, 'Der Titel'), datum: tag(v.datum, 'Datum'), von: zeit(v.von, 'Beginn'), bis: zeit(v.bis, 'Ende'), schluss: tag(String(v.schluss).slice(0, 10), 'Bestellschluss') + 'T' + zeit(String(v.schluss).slice(11, 16), 'Bestellschluss'), teiglinge: ganz(v.teiglinge, 0, 90, 'Teiglinge'), proSlot: ganz(v.proSlot, 1, 20, 'Pizzen pro Zeitfenster'), aktiv: v.aktiv !== false };
+      const neu = { id: alt?.id || 't' + kennung().slice(0, 8), titel: text(v.titel ?? '', 40, 'Der Titel'), datum: tag(v.datum, 'Datum'), von: zeit(v.von, 'Beginn'), bis: zeit(v.bis, 'Ende'), schluss: tag(String(v.schluss).slice(0, 10), 'Bestellschluss') + 'T' + zeit(String(v.schluss).slice(11, 16), 'Bestellschluss'), teiglinge: ganz(v.teiglinge, 0, 90, 'Teiglinge'), proSlot: ganz(v.proSlot, 1, 20, 'Pizzen pro Zeitfenster'), aktiv: v.aktiv !== false }, wort = text(v.wort ?? '', 30, 'Das Codewort'); if (wort) { if (wort.length < 4) nein('Das Codewort braucht mindestens 4 Zeichen.'); neu.wort = wort; }
       if (min(neu.bis) <= min(neu.von)) nein('Das Ende muss nach dem Beginn liegen.'); if (neu.schluss > `${neu.datum}T${neu.bis}`) nein('Der Bestellschluss liegt nach dem Pizza-Abend.');
       alt ? l.splice(l.indexOf(alt), 1, neu) : l.push(neu); await this.a.put('termine', l);
     } else if (was === 'termin-loeschen') {
@@ -191,7 +212,7 @@ export class Hof {
   async anfrage(pfad, k, x) {
     try {
       k = k && typeof k === 'object' && !Array.isArray(k) ? k : {};
-      if (pfad === 'start') return { status: 200, daten: await this.start(x.jetzt) };
+      if (pfad === 'start') return { status: 200, daten: await this.start(k, x) };
       if (pfad === 'karte') return { status: 200, daten: { karte: await this.lies('karte', null) } };
       if (pfad === 'bestellen') return { status: 200, daten: await this.bestellen(k, x) };
       if (pfad === 'finden') return { status: 200, daten: await this.finden(k, x) };

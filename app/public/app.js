@@ -18,7 +18,8 @@ export const merke = { lies(k, s) { try { return JSON.parse(localStorage.getItem
 
 let D, seite = 'start', B, akt = 0, meine = null, uhrT, arbeitet = false, versatz = 0;
 const WA = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.600 15.100L2 22l5-1.300A10 10 0 1 0 12 2Zm0 2a8 8 0 1 1-4.300 14.700l-.4-.2-2.500.7.700-2.400-.3-.4A8 8 0 0 1 12 4ZM8.700 7.500c-.2 0-.5.1-.7.300-.3.300-.9.900-.9 2.100s.9 2.400 1 2.600c.1.200 1.800 2.800 4.400 3.800 2.200.9 2.600.7 3.100.6.500 0 1.500-.6 1.700-1.200.2-.6.2-1.100.2-1.200-.1-.1-.3-.2-.5-.3l-1.800-.9c-.2-.1-.4-.1-.6.1l-.8 1c-.1.200-.3.200-.5.100-.3-.1-1.100-.4-2-1.200-.8-.7-1.300-1.500-1.400-1.800-.1-.2 0-.4.100-.5l.4-.5.3-.4v-.5l-.8-1.900c-.2-.5-.4-.5-.6-.5Z"/></svg>';
-const einladung = () => { const t = D.termin, [d, z] = t.schluss.split('T'), text = `Am ${datum(t.datum)} läuft bei Dani der Pizzaofen!\n\nBau dir deine eigene Pizza, bevor ich alles alleine aufesse. Bestellen geht bis ${datum(d)}, ${z} Uhr:\n${window.hofApi ? '(hier steht später dein Link)' : location.origin + '/'}`; return `<a class="cta wa-k" href="https://wa.me/?text=${encodeURIComponent(text)}" target="_blank" rel="noopener">${WA}Per WhatsApp einladen</a>`; };
+// Bei geschlossenen Abenden steckt das Codewort im Link (hinter #, landet also nicht beim Server). So einladen kann nur Dani.
+export const einladung = (t, wort, kl = 'cta wa-k', titel = 'Per WhatsApp einladen') => { const [d, z] = t.schluss.split('T'), link = window.hofApi ? '(hier steht später dein Link)' : location.origin + '/' + (wort ? '#w=' + encodeURIComponent(wort) : ''), text = `Am ${datum(t.datum)} läuft bei Dani der Pizzaofen!${wort ? ' Nur für uns, also bitte nicht weiterschicken.' : ''}\n\nBau dir deine eigene Pizza, bevor ich alles alleine aufesse. Bestellen geht bis ${datum(d)}, ${z} Uhr:\n${link}${wort ? `\n\nFalls du gefragt wirst, das Codewort ist: ${wort}` : ''}`; return `<a class="${kl}" href="https://wa.me/?text=${encodeURIComponent(text)}" target="_blank" rel="noopener">${WA}${titel}</a>`; };
 const leer = () => ({ pizzen: [], getraenke: {}, durst: null, slot: null, name: merke.lies('name', ''), token: null });
 const Z = id => D.zutaten.find(z => z.id === id), G = id => D.getraenke.find(g => g.id === id);
 const preis = p => D.einst.preis + p.ids.reduce((s, i) => s + (Z(i)?.preis || 0), 0);
@@ -37,12 +38,12 @@ const buehne = (l, nach) => { const w = nach ? 'Nachspeise' : 'Getränk'; return
 const ansicht = {
   start() {
     const t = D.termin, offen = t && t.offen && t.max > 0, da = meine && meine.status !== 'storniert';
-    const haupt = da ? `<button class="cta" data-zu="code">Deine Bestellung: Code ${meine.code}</button>` : offen ? '<button class="cta" id="los">Bau deine Pizza</button>' : `<button class="cta" disabled>${!t ? 'Bald geht es weiter' : !t.offen ? 'Bestellschluss vorbei' : 'Ausverkauft'}</button>`;
-    return `<section class="hero"><div class="date">${logo}<div>${t ? `${esc(t.titel) || 'Nächster Pizza-Abend'}<b>${datum(t.datum).replace(', ', '<br>')}</b>Abholung ${t.von.replace(':00', '')} bis ${t.bis.replace(':00', '')} Uhr` : 'Der nächste Pizza-Abend<b>steht noch nicht fest</b>Schau bald wieder vorbei'}</div></div>${t ? '<div class="uhr" id="uhr"></div>' : ''}
+    const haupt = da ? `<button class="cta" data-zu="code">Deine Bestellung: Code ${meine.code}</button>` : D.zu ? '<button class="cta" id="wort">Codewort eingeben</button>' : offen ? '<button class="cta" id="los">Bau deine Pizza</button>' : `<button class="cta" disabled>${!t ? 'Bald geht es weiter' : !t.offen ? 'Bestellschluss vorbei' : 'Ausverkauft'}</button>`;
+    return `<section class="hero"><div class="date">${logo}<div>${t ? `${esc(t.titel) || 'Nächster Pizza-Abend'}<b>${datum(t.datum).replace(', ', '<br>')}</b>${t.privat ? '<i class="priv">Nur für euch</i>' : ''}Abholung ${t.von.replace(':00', '')} bis ${t.bis.replace(':00', '')} Uhr` : D.zu ? 'Der nächste Pizza-Abend<b>Geschlossene Gesellschaft</b>Rein kommt nur, wer das Codewort kennt' : 'Der nächste Pizza-Abend<b>steht noch nicht fest</b>Schau bald wieder vorbei'}</div></div>${t ? '<div class="uhr" id="uhr"></div>' : ''}
       <div class="big" aria-hidden="true">Pizza</div><div class="rad" id="rad" role="img" aria-label="So können die Pizzen aussehen">${['salami', 'schinken', 'mozzarella', 'diavolo'].map(p => `<span><img alt="" src="${datei(`img/p-${p}.webp`)}" draggable="false"></span>`).join('')}</div><img class="deko" alt="" src="${datei('img/basilikum0.webp')}">
-      <div class="foot">${haupt}</div><div class="klein">${offen && da ? '<button class="link" id="los">Weitere Bestellung</button>' : ''}${t && !da ? '<button class="link" data-zu="finden">Ich habe schon bestellt</button>' : ''}</div></section>
+      <div class="foot">${haupt}</div><div class="klein">${offen && da ? '<button class="link" id="los">Weitere Bestellung</button>' : ''}${(t || D.zu) && !da ? '<button class="link" data-zu="finden">Ich habe schon bestellt</button>' : ''}${D.beide ? `<button class="link" id="wechsel">${t.privat ? 'Zum offenen Pizza-Abend' : 'Zum geschlossenen Pizza-Abend'}</button>` : ''}</div></section>
       <section class="band"><div class="innen"><h2>${esc(D.einst.ueberTitel)}</h2><p class="abs">${esc(D.einst.ueberText)}</p><span class="sig">Dani</span></div></section>
-      ${anfahrt(D.einst.anfahrt)}${D.wand?.length ? `<section class="wand"><h2>Wall of Pizza</h2><p>Das landet an diesem Abend alles im Ofen.</p><div>${wand().map(p => flaeche(p.z, p.s + p.i)).join('')}</div></section>` : ''}${t && offen ? `<section class="einladen"><h2>Wer fehlt noch?</h2><p>Alleine essen kann jeder.</p>${einladung()}</section>` : ''}<section class="gewinn"><button class="cta" id="gewinn">Gewinnspiel: Pizza for free</button></section>`;
+      ${anfahrt(D.einst.anfahrt)}${D.wand?.length ? `<section class="wand"><h2>Wall of Pizza</h2><p>Das landet an diesem Abend alles im Ofen.</p><div>${wand().map(p => flaeche(p.z, p.s + p.i)).join('')}</div></section>` : ''}${t && offen && !t.privat ? `<section class="einladen"><h2>Wer fehlt noch?</h2><p>Alleine essen kann jeder.</p>${einladung(t)}</section>` : ''}<section class="gewinn"><button class="cta" id="gewinn">Gewinnspiel: Pizza for free</button></section>`;
   },
   belegen() {
     const p = B.pizzen[akt], gr = D.einst.gruppen, muss = D.zutaten.filter(z => z.gruppe === 'muss');
@@ -99,8 +100,12 @@ function lege(id) {
   pfeile($('#plate'), p, D.zutaten, an ? id : null); if (an && !calm) setTimeout(() => { huepf($('#hint'), 1.12); $('.pz')?.animate([{ scale: '1' }, { scale: '1.035 .97' }, { scale: '1' }], { duration: 260, easing: 'ease-out' }); }, 600);
 }
 
-let karteDa = false;
-export async function neuLaden() { const v = await api('start'); if (!karteDa && v.einst.anfahrt?.strasse) { try { setzeKarte((await api('karte')).karte); karteDa = true; } catch { } } D = v; versatz = v.jetzt - Date.now(); design(D.einst.design); return D; }
+// Codewort aus dem Einladungslink merken und aus der Adresszeile nehmen
+let karteDa = false, lieberOffen = false;
+const ausLink = () => { const m = location.hash.match(/^#w=(.+)$/); if (!m) return false; try { merke.schreib('wort', decodeURIComponent(m[1]).slice(0, 60)); } catch { } history.replaceState(null, '', location.pathname); return true; }; ausLink();
+addEventListener('hashchange', () => { if (ausLink()) location.reload(); });
+const wort = () => merke.lies('wort', null) || undefined;
+export async function neuLaden() { const v = await api('start', { wort: wort(), token: merke.lies('token', null) || undefined, offen: lieberOffen || undefined }); if (v.falsch) merke.schreib('wort', null); if (!karteDa && v.einst.anfahrt?.strasse) { try { setzeKarte((await api('karte')).karte); karteDa = true; } catch { } } D = v; versatz = v.jetzt - Date.now(); design(D.einst.design); return D; }
 async function holeMeine() { const t = merke.lies('token', null); if (!t) return meine = null; try { meine = await api('meine', { token: t }); if (meine.termin !== D.termin?.id) meine = null; } catch (e) { if (e.status === 404) merke.schreib('token', null); meine = null; } }
 export async function heim() { await neuLaden(); await holeMeine(); zeige('start'); }
 
@@ -133,7 +138,7 @@ async function absenden(e) {
   e.preventDefault(); if (arbeitet) return; B.name = $('#name').value.trim(); if (!B.slot) return melde('Such dir noch eine Abholzeit aus.'); if (B.name.length < 2) { $('#name').classList.add('fehlt'); $('#name').focus(); return melde('Ohne Namen keine Pizza. Wer ist hier verfressen?'); }
   arbeitet = true; $('#ab').disabled = true; const neu = !B.token, knopf = sende($('#ab'));
   try {
-    const p0 = B.pizzen[0], flaschen = reihe(), o = await api('bestellen', { termin: D.termin.id, token: B.token || undefined, name: B.name, slot: B.slot, pizzen: B.pizzen.map(p => p.ids), getraenke: B.getraenke });
+    const p0 = B.pizzen[0], flaschen = reihe(), o = await api('bestellen', { termin: D.termin.id, token: B.token || undefined, wort: wort(), name: B.name, slot: B.slot, pizzen: B.pizzen.map(p => p.ids), getraenke: B.getraenke });
     merke.schreib('token', o.token); merke.schreib('name', B.name); merke.schreib('letzte', B.pizzen.map(p => p.ids)); meine = o; await knopf.fertig(neu ? 'Ist im Ofen!' : 'Gespeichert!'); let zu; if (neu) { try { zu = await backen(p0, D.zutaten, flaschen); } catch (f) { console.warn(f); document.querySelector('.ofen')?.remove(); document.body.classList.remove('fest'); } }
     B = leer(); zeige('code'); zu?.(); neuLaden().catch(() => { });
   } catch (f) { knopf.zurueck(); melde(f.message); if (f.status === 409) { try { const alt = B.slot; await neuLaden(); if (!D.termin) { zeige('start'); } else { for (const p of B.pizzen) for (const i of [...p.ids]) if (!Z(i)) runter(p, i); for (const i of Object.keys(B.getraenke)) if (!G(i)) delete B.getraenke[i]; const s = D.termin.slots.find(x => x.zeit === alt); if (!B.token && (!s || s.frei < B.pizzen.length)) B.slot = null; zeige('abholen', false); } } catch { } } else if ($('#ab')) $('#ab').disabled = false; }
@@ -182,6 +187,12 @@ function gewinnspiel() {
   los(); d.showModal();
 }
 
+/* Geschlossener Abend: einmal Codewort eingeben, danach merkt es sich das Handy */
+function codewort() {
+  const d = document.createElement('dialog'); d.innerHTML = '<form><h2>Wie heißt das Codewort?</h2><p>Es steht in deiner Einladung.</p><label class="feld">Codewort<input id="cw" maxlength="30" autocomplete="off" autocapitalize="off" required></label><p class="f" role="alert"></p><div class="zwei"><button type="button" class="still">Abbrechen</button><button class="cta">Rein</button></div></form>'; document.body.append(d); d.onclose = () => d.remove(); d.querySelector('.still').onclick = () => d.close();
+  d.querySelector('form').onsubmit = async e => { e.preventDefault(); merke.schreib('wort', d.querySelector('input').value.trim()); try { const v = await neuLaden(); if (v.falsch) { d.querySelector('.f').textContent = 'Das ist es nicht. Frag Dani.'; return d.querySelector('input').select(); } d.close(); await heim(); melde('Willkommen in der Runde!'); } catch (f) { d.querySelector('.f').textContent = f.message; } }; d.showModal();
+}
+
 /* Geheimer Eingang: Logo lange drücken */
 function lange() { const l = app.querySelector('.logo'); let t; l.onpointerdown = () => { t = setTimeout(pin, 750); }; l.onpointerup = l.onpointerleave = l.onpointercancel = () => clearTimeout(t); l.oncontextmenu = e => e.preventDefault(); }
 function pin() {
@@ -196,10 +207,11 @@ document.addEventListener('pointerdown', e => {
   const t0 = performance.now(), a = b.animate({ scale: [1, .97] }, { duration: 90, easing: 'ease-out', fill: 'forwards' }), los = () => { removeEventListener('pointerup', los); removeEventListener('pointercancel', los); setTimeout(() => { b.animate({ scale: [.97, 1] }, { duration: 170, easing: 'ease-out' }); a.cancel(); }, Math.max(0, 100 - performance.now() + t0)); };
   addEventListener('pointerup', los); addEventListener('pointercancel', los);
 });
-document.addEventListener('submit', async e => { if (e.target.id === 'form') absenden(e); if (e.target.id === 'such') { e.preventDefault(); try { meine = await api('finden', { name: $('#sname').value, code: $('#scode').value }); merke.schreib('token', meine.token); merke.schreib('name', meine.name); zeige('code'); } catch (f) { melde(f.message); } } });
+document.addEventListener('submit', async e => { if (e.target.id === 'form') absenden(e); if (e.target.id === 'such') { e.preventDefault(); try { meine = await api('finden', { name: $('#sname').value, code: $('#scode').value }); merke.schreib('token', meine.token); merke.schreib('name', meine.name); await neuLaden(); zeige('code'); } catch (f) { melde(f.message); } } });
 app.addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b || b.disabled || app.dataset.admin) return; const d = b.dataset;
   if (d.zu) { if (d.zu === 'start') return heim().catch(f => { melde(f.message); zeige('start'); }); return zeige(d.zu); }
+  if (b.id === 'wort') return codewort(); if (b.id === 'wechsel') { lieberOffen = !!D.termin.privat; return heim().catch(f => melde(f.message)); }
   if (b.id === 'neu') return location.reload(); if (b.id === 'gewinn') return gewinnspiel();
   if (d.k) return lege(d.k); if (d.weg) return lege(d.weg);
   if (b.id === 'los') { B = leer(); B.pizzen.push(frischePizza()); akt = 0; return zeige('belegen'); }

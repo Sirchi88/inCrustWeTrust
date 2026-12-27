@@ -10,6 +10,8 @@ const K = 'hof-demo-1', c = v => v === undefined ? v : structuredClone(v); let m
   if (z && !z.some(x => x.gruppe === 'muss')) m.set('zutaten', [...ZUTATEN.filter(x => x.gruppe === 'muss'), ...z.filter(x => x.id !== 'sosse' && x.id !== 'kaese').map(x => ['parmesan', 'gorgonzola'].includes(x.id) ? { ...x, spruch: ZUTATEN.find(y => y.id === x.id).spruch } : x)]);
   if (g && !g.some(x => x.nach)) g.push(...GETRAENKE.filter(x => x.nach));
   for (const x of g || []) if (x.id === 'tiramisu' && !x.bild) x.bild = 'tiramisu';
+  // Wort-Stile aus der früheren Vorschau (stil.spruch.w) in die heutige Form bringen
+  for (const x of [...m.get('zutaten') || [], ...g || []]) if (Array.isArray(x.stil?.spruch?.w)) { const { w, ...r } = x.stil.spruch; x.stil.spruch = r; x.stil.worte ??= w.map(([i, y]) => ({ i, f: !!y?.f, u: !!y?.u, c: y?.c || '', ...(y?.s ? { s: y.s } : {}) })); }
   if (g) m.set('getraenke', g.map(x => ({ ...GETRAENKE.find(y => y.id === x.id), ...x }))); }
 const sichern = () => { try { localStorage.setItem(K, JSON.stringify([...m])); } catch { } };
 const hof = new Hof({ get: async k => c(m.get(k)), put: async (k, v) => { m.set(k, c(v)); sichern(); }, delete: async k => { m.delete(k); sichern(); }, list: async ({ prefix }) => new Map([...m].filter(([k]) => k.startsWith(prefix)).sort(([a], [b]) => a < b ? -1 : 1).map(([k, v]) => [k, c(v)])) });

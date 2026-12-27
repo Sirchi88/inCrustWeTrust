@@ -107,3 +107,6 @@ html.splash{background:none}.splash body{background:#c62a18;transition:backgroun
 
 /* Einzelne Wörter im Spruch: Fett bekommt eine Kontur, damit es auch in fetter Schrift auffällt */
 .wo-f{font-weight:800;-webkit-text-stroke:.045em currentColor;paint-order:stroke fill}.wo-u{text-decoration:underline;text-decoration-thickness:.09em;text-underline-offset:.14em}em:has(.wo){opacity:1}
+
+/* Geschlossener Abend */
+.priv{display:table;font:700 14px/1 Archivo,sans-serif;font-style:normal;background:var(--acc);color:var(--on);border-radius:99px;padding:6px 11px;margin:5px 0 6px}
