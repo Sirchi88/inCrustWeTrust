@@ -28,7 +28,7 @@ const logo = '<span class="logo" role="img" aria-label="In Crust We Trust, Hof-P
 const pfeilZ = '<svg viewBox="0 0 26 26" aria-hidden="true"><path d="M16 5l-8 8 8 8" fill="none" stroke="currentColor" stroke-width="3"/></svg>';
 const pfeilW = '<svg viewBox="0 0 26 26" aria-hidden="true"><path d="M3 13h19M14 5l8 8-8 8" fill="none" stroke="currentColor" stroke-width="3"/></svg>';
 const kopf = (t, z) => `<header class="kopf"><button data-zu="${z}" aria-label="Zurück">${pfeilZ}</button><h1>${t}</h1><i></i></header>`;
-export const design = n => { document.body.className = 'd' + n; if (!document.documentElement.classList.contains('splash')) document.querySelector('meta[name=theme-color]')?.setAttribute('content', getComputedStyle(document.body).getPropertyValue('--b2').trim()); };
+export const design = n => { document.body.className = 'd' + n; if (document.documentElement.className !== 'splash') document.querySelector('meta[name=theme-color]')?.setAttribute('content', getComputedStyle(document.body).getPropertyValue('--b2').trim()); };
 
 const ansicht = {
   start() {
@@ -208,4 +208,4 @@ app.addEventListener('click', async e => {
 addEventListener('resize', () => { $('.ks')?.zeig?.(); if (seite === 'belegen' && !app.dataset.admin && $('#plate')) pfeile($('#plate'), B.pizzen[akt], D.zutaten); });
 document.fonts?.ready.then(() => { if (seite === 'belegen' && $('#plate')) pfeile($('#plate'), B.pizzen[akt], D.zutaten); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && !$('#splash') && seite === 'start' && !app.dataset.admin && D) heim().catch(() => { }); });
-const start = heim(); splash(start, () => { if (D) design(D.einst.design); if ($('#rad')) kreisel($('#rad')); }).then(() => { if (location.hash === '#admin' && adminSitzung()) { clearInterval(uhrT); admin(app); } }).catch(f => { app.innerHTML = `<div class="laden"><p>${esc(f.message)}<br><button class="link" id="neu">Neu laden</button></p></div>`; });
+const start = heim(); splash(start, () => { if (D) design(D.einst.design); if ($('#rad')) kreisel($('#rad')); }, () => design(D.einst.design)).then(() => { if (location.hash === '#admin' && adminSitzung()) { clearInterval(uhrT); admin(app); } }).catch(f => { app.innerHTML = `<div class="laden"><p>${esc(f.message)}<br><button class="link" id="neu">Neu laden</button></p></div>`; });

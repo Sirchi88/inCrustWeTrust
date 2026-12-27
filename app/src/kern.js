@@ -1,5 +1,5 @@
 // Kern der Bestellseite: alle Regeln, unabhängig von Cloudflare. "ablage" ist ein einfacher Schlüssel-Wert-Speicher.
-import { ZUTATEN, GETRAENKE, EINSTELLUNGEN, TERMIN } from './start.js';
+import { ZUTATEN, GETRAENKE, EINSTELLUNGEN, REZEPTE, TERMIN } from './start.js';
 
 export const ortszeit = ms => new Date(ms).toLocaleString('sv-SE', { timeZone: 'Europe/Berlin' }).replace(' ', 'T'); // 2026-12-31T17:00:00
 export const inMs = lokal => { const w = Date.parse(lokal.slice(0, 16) + ':00Z'); let t = w; for (let i = 0; i < 2; i++) t = w - (Date.parse(ortszeit(t) + 'Z') - t); return t; };
@@ -19,6 +19,7 @@ const landkarte = k => {
   const n = (v, max) => Array.isArray(v) && v.length <= max ? v : nein('Die Kartendatei stimmt nicht.'), z = v => n(v, 2000).map(x => komma(x, 'Die Kartendatei')), art = (v, re) => muster(v, re, 'Die Kartendatei');
   return { w: ganz(k?.w, 50, 2000, 'Kartenbreite'), h: ganz(k?.h, 50, 2000, 'Kartenhöhe'), flaechen: n(k.flaechen, 300).map(x => [art(x[0], /^(gruen|wasser)$/), z(x[1])]), haeuser: n(k.haeuser, 2000).map(z), wege: n(k.wege, 1000).map(x => [art(x[0], /^(haupt|neben|hof|pfad)$/), z(x[1])]), weg: z(k.weg), gasse: z(k.gasse), namen: n(k.namen, 40).map(x => [text(x[0], 40, 'Ein Straßenname'), ...z(x.slice(1, 4))]), sperre: k.sperre ? z(k.sperre).slice(0, 2) : null };
 };
+const rezept = (r, id) => { const p = (v, max, was) => Math.round(zahl(v, 0, max, was) * 1000) / 1000; return { id, name: text(r?.name, 40, 'Der Name') || nein('Wie soll das Rezept heißen?'), gewicht: Math.round(zahl(r.gewicht, 50, 2000, 'Gewicht pro Teigling') * 100) / 100, wasser: p(r.wasser, 200, 'Wasser'), salz: p(r.salz, 20, 'Salz'), hefe: p(r.hefe, 20, 'Hefe'), art: muster(r.art, /^(frisch|trocken)$/, 'Die Hefe'), auto: r.auto === true, raum: ganz(r.raum, 0, 48, 'Stunden bei Raumtemperatur'), temp: ganz(r.temp, 15, 32, 'Temperatur'), kalt: ganz(r.kalt, 0, 96, 'Stunden im Kühlschrank'), weitere: (Array.isArray(r.weitere) ? r.weitere : []).slice(0, 8).map(w => ({ name: text(w?.name, 28, 'Die Zutat') || nein('Eine Zutat hat keinen Namen.'), p: p(w.p, 200, 'Menge') })), notiz: text(r.notiz, 400, 'Die Notiz') }; };
 const kennung = () => Array.from(crypto.getRandomValues(new Uint8Array(18)), b => b.toString(16).padStart(2, '0')).join('');
 const gleich = (a, b) => { a = String(a); b = String(b); let d = a.length ^ b.length; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i % (b.length || 1)); return d === 0; };
 const normal = n => n.toLowerCase().replace(/\s+/g, ' ').trim();
@@ -32,6 +33,7 @@ export class Hof {
   einst() { return this.lies('einstellungen', EINSTELLUNGEN); }
   zutaten() { return this.lies('zutaten', ZUTATEN); }
   getraenke() { return this.lies('getraenke', GETRAENKE); }
+  rezepte() { return this.lies('rezepte', REZEPTE); }
   termine() { return this.lies('termine', [TERMIN]); }
 
   // Fehlversuche begrenzen. Bleibt gespeichert, auch wenn der Server schläft.
@@ -128,7 +130,7 @@ export class Hof {
     return { sitzung: s };
   }
   async darf(x) { const s = typeof x.sitzung === 'string' && /^[0-9a-f]{36}$/.test(x.sitzung) && await this.a.get('sitzung:' + x.sitzung); if (!s || s.bis < x.jetzt || !x.pin || s.pin !== await fingerabdruck(x.pin)) nein('Bitte neu anmelden.', 401); }
-  async alles(x) { return { einst: await this.einst(), zutaten: await this.zutaten(), getraenke: await this.getraenke(), termine: (await this.termine()).sort((a, b) => a.datum.localeCompare(b.datum)), bestellungen: (await this.liste('best:')).map(({ token, ...o }) => o).sort((a, b) => (a.slot + a.erstellt).localeCompare(b.slot + b.erstellt)), aktuell: (await this.naechster(x.jetzt))?.id ?? null, jetzt: x.jetzt, heute: ortszeit(x.jetzt).slice(0, 16) }; }
+  async alles(x) { return { einst: await this.einst(), zutaten: await this.zutaten(), getraenke: await this.getraenke(), rezepte: await this.rezepte(), termine: (await this.termine()).sort((a, b) => a.datum.localeCompare(b.datum)), bestellungen: (await this.liste('best:')).map(({ token, ...o }) => o).sort((a, b) => (a.slot + a.erstellt).localeCompare(b.slot + b.erstellt)), aktuell: (await this.naechster(x.jetzt))?.id ?? null, jetzt: x.jetzt, heute: ortszeit(x.jetzt).slice(0, 16) }; }
 
   async admin(was, k, x) {
     if (was === 'abmelden') { await this.a.delete('sitzung:' + x.sitzung); return {}; }
@@ -154,6 +156,12 @@ export class Hof {
       const d = Array.isArray(k.bilder) ? k.bilder.slice(0, 4) : []; if (!d.length) nein('Kein Bild angekommen.');
       for (const b of d) if (typeof b !== 'string' || b.length > 160000 || !/^data:image\/(webp|png);base64,[A-Za-z0-9+/=]+$/.test(b)) nein('Dieses Bild ist zu groß oder hat das falsche Format.');
       const id = 'b-' + kennung().slice(0, 12); await this.a.put('bild:' + id, d); return { bild: id };
+    } else if (was === 'rezept') {
+      const q = await this.rezepte(), i = q.liste.findIndex(r => r.id === k.rezept?.id); if (i < 0 && q.liste.length >= 40) nein('Mehr als 40 Rezepte gehen nicht.');
+      const neu = rezept(k.rezept, i < 0 ? 'r' + kennung().slice(0, 8) : q.liste[i].id); i < 0 ? q.liste.push(neu) : q.liste.splice(i, 1, neu); q.aktiv = neu.id; await this.a.put('rezepte', q);
+    } else if (was === 'rezept-aktiv' || was === 'rezept-loeschen') {
+      const q = await this.rezepte(); if (!q.liste.some(r => r.id === k.id)) nein('Das Rezept gibt es nicht mehr.', 404);
+      if (was === 'rezept-aktiv') q.aktiv = k.id; else { if (q.liste.length < 2) nein('Ein Rezept muss bleiben.'); q.liste = q.liste.filter(r => r.id !== k.id); if (q.aktiv === k.id) q.aktiv = q.liste[0].id; } await this.a.put('rezepte', q);
     } else if (was === 'karte') {
       const e = await this.einst(), karte = landkarte(k.karte); await this.a.put('karte', karte); await this.a.put('einstellungen', { ...e, anfahrt: weg(k.anfahrt ?? e.anfahrt, e.anfahrt) });
     } else if (was === 'termin') {

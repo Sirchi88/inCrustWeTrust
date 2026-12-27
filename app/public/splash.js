@@ -2,9 +2,9 @@
 import { calm, datei } from './pizza.js';
 const HOCH = 'cubic-bezier(.12,.62,.3,1)', FEDER = 'cubic-bezier(.3,1.6,.5,1)', html = document.documentElement;
 // bereit: Versprechen, das erfüllt ist, sobald die Startseite steht. danach: läuft, wenn alles sichtbar ist
-export async function splash(bereit, danach) {
+export async function splash(bereit, danach, farbe) {
   const s = document.getElementById('splash'), app = document.getElementById('app'), A = [], wecker = new Set(); let schnell = false, fertig = false;
-  const weg = () => { if (fertig) return; fertig = true; html.classList.remove('splash'); s?.remove(); A.forEach(a => a.cancel()); danach(); };
+  const weg = () => { if (fertig) return; fertig = true; html.classList.remove('splash', 'auf'); s?.remove(); A.forEach(a => a.cancel()); danach(); };
   if (!s || calm) { try { await bereit; } finally { weg(); } return; }
   const an = (e, f, o) => { const a = e.animate(f, { fill: 'both', ...o }); A.push(a); if (schnell) a.finish(); return a; };
   // Eigene Uhr statt animation.finished: Safari meldet das Ende nicht zuverlässig
@@ -15,9 +15,10 @@ export async function splash(bereit, danach) {
   an(w, [{ clipPath: 'inset(-10% 50%)' }, { clipPath: 'inset(-10% 0%)' }], { duration: 330, delay: 760, easing: HOCH });
   try { await Promise.all([bereit, nach(1470)]); } catch (f) { weg(); throw f; }
   setTimeout(weg, 5000); // Notbremse: Die Seite geht auf jeden Fall auf
+  const rot = document.createElement('div'); rot.className = 'sp-rot'; document.body.append(rot); A.push({ cancel: () => rot.remove(), finish() { } }); // hält das Rot hinter dem Kreis, wenn sich die Seite schon umfärbt
   const span = app.querySelector('#rad span'); if (!span) return weg();
   span.style.visibility = 'hidden'; const r = span.getBoundingClientRect(), g = r.width, X = r.left + g / 2, Y = r.top + g / 2, H = innerHeight, mx = innerWidth / 2 - X, my = H / 2 - Y, ty = H * .76 - Y, k = 47 / g;
-  const p = document.createElement('div'); p.className = 'sp-pizza'; p.innerHTML = `<img alt="" src="${datei('img/p-salami.webp')}">`; p.style.cssText = `left:${r.left}px;top:${r.top}px;width:${g}px;height:${g}px`; s.append(p);
+  const p = document.createElement('div'); p.className = 'sp-pizza'; p.innerHTML = `<img alt="" src="${datei('img/p-salami.webp')}">`; p.style.cssText = `left:${r.left}px;top:${r.top}px;width:${g}px;height:${g}px;transform:scale(0)`; s.append(p);
   // Erst losspringen, wenn das Bild fertig ist und das Handy Luft hat
   await Promise.race([p.firstChild.decode().catch(() => { }), nach(1200)]); for (let i = 0, l = performance.now(); i < 12 && !schnell; i++) { await nach(16); const j = performance.now(), d = j - l; l = j; if (i && d < 45) break; }
   if (fertig) return;
@@ -28,5 +29,6 @@ export async function splash(bereit, danach) {
   const im = app.querySelectorAll('#rad span'); [[im[1], 70], [im[3], -70]].forEach(([e, x]) => e && an(e, [{ translate: x + 'px 0' }, { translate: '0 0' }], { duration: 600, delay: 1080, easing: FEDER }));
   const l = app.querySelector('.date .logo'), b = app.querySelector('.deko'); if (l) an(l, [{ scale: .6, opacity: 0 }, { scale: 1, opacity: 1 }], { duration: 380, delay: 1200, easing: FEDER });
   if (b) an(b, [{ opacity: 0 }, { opacity: 1 }], { duration: 250, delay: 1430 });
-  await nach(1720); span.style.visibility = ''; weg();
+  // Leiste des Handys über der Seite: genau dann umfärben, wenn der Kreis oben ankommt
+  await nach(1130); html.classList.add('auf'); farbe(); await nach(590); span.style.visibility = ''; weg();
 }
