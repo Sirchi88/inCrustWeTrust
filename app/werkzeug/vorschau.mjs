@@ -3,6 +3,7 @@
 import { build } from 'esbuild'; import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 const W = new URL('..', import.meta.url).pathname, Z = W + 'vorschau/'; rmSync(Z, { recursive: true, force: true }); mkdirSync(Z);
 const b64 = f => readFileSync(f).toString('base64'), bilder = Object.fromEntries(readdirSync(W + 'public/img').filter(f => !f.endsWith('.png')).map(f => ['img/' + f, b64(W + 'public/img/' + f)]));
+for (const f of readdirSync(W + 'public/ton')) bilder['ton/' + f] = b64(W + 'public/ton/' + f);
 const pf = W + 'privat/anfahrt.json', privat = existsSync(pf) ? readFileSync(pf, 'utf8') : '';
 const r = await build({ stdin: { contents: `import './werkzeug/demo.js'; import './public/app.js';`, resolveDir: W }, bundle: true, format: 'esm', write: false, charset: 'utf8', define: { DEMO_PIN: JSON.stringify(process.env.DEMO_PIN || '1234') } });
 const css = ['schrift.css', 'stil.css', 'admin.css'].map(f => readFileSync(W + 'public/' + f, 'utf8')).join('\n').replace(/url\((schrift\/\w+\.woff2)\)/g, (_, f) => `url(data:font/woff2;base64,${b64(W + 'public/' + f)})`);
