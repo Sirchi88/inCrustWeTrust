@@ -1,6 +1,10 @@
 // Vorschau: ersetzt den Server durch einen Speicher im Browser und legt Beispielbestellungen an
-import { Hof } from '../src/kern.js';
+import { Hof } from '../src/kern.js'; import { ZUTATEN, GETRAENKE } from '../src/start.js';
 const K = 'hof-demo-1', c = v => v === undefined ? v : structuredClone(v); let m; try { m = new Map(JSON.parse(localStorage.getItem(K)) || []); } catch { m = new Map(); }
+// Ältere Vorschau-Daten im Browser auf den neuen Stand der Karte bringen, eigene Änderungen bleiben
+{ const e = m.get('einstellungen'), z = m.get('zutaten'), g = m.get('getraenke'); if (e && !e.gruppen.muss) e.gruppen = { muss: 'Must Have', ...e.gruppen };
+  if (z && !z.some(x => x.gruppe === 'muss')) m.set('zutaten', [...ZUTATEN.filter(x => x.gruppe === 'muss'), ...z.filter(x => x.id !== 'sosse' && x.id !== 'kaese').map(x => ['parmesan', 'gorgonzola'].includes(x.id) ? { ...x, spruch: ZUTATEN.find(y => y.id === x.id).spruch } : x)]);
+  if (g) m.set('getraenke', g.map(x => ({ ...GETRAENKE.find(y => y.id === x.id), ...x }))); }
 const sichern = () => { try { localStorage.setItem(K, JSON.stringify([...m])); } catch { } };
 const hof = new Hof({ get: async k => c(m.get(k)), put: async (k, v) => { m.set(k, c(v)); sichern(); }, delete: async k => { m.delete(k); sichern(); }, list: async ({ prefix }) => new Map([...m].filter(([k]) => k.startsWith(prefix)).sort(([a], [b]) => a < b ? -1 : 1).map(([k, v]) => [k, c(v)])) });
 const frage = (p, d, s, ip = 'du') => hof.anfrage(p, d, { jetzt: Date.now(), ip, pin: DEMO_PIN, sitzung: s });

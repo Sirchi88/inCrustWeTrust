@@ -20,6 +20,32 @@ export function runter(p, id) { p.ids = p.ids.filter(i => i !== id); delete p.po
 export const stueck = (z, q, i, b) => `<img alt="" src="${bildUrl(z.bild, i, b)}" style="width:${mass(z)[1] / 4}%;left:${q[0] / 4}%;top:${q[1] / 4}%;transform:translate(-50%,-50%) rotate(${q[2]}deg)">`;
 export const pizzaHtml = (p, karte) => `<div class="pz sh"><img class="rw" alt="" src="${datei('img/teig.webp')}"><div class="top">${karte.filter(z => !z.fix).map(z => `<div data-k="${esc(z.id)}">${p.ids.includes(z.id) ? p.pos[z.id].map((q, i) => stueck(z, q, i, false)).join('') : ''}</div>`).join('')}</div></div>`;
 
+/* Flaschen: Glas, kalte Perlen und Hof-Etikett werden einmal zu einem fertigen Bild zusammengesetzt */
+const regal = new Map(), schl = g => [g.bild, g.kurz, g.name, g.farbe].join('|');
+export const flasche = g => regal.get(schl(g)) || bildUrl(g.bild);
+const perle = (c, x, y, r) => {
+  c.save(); c.beginPath(); c.ellipse(x, y, r, r * 1.18, 0, 0, 7); c.shadowColor = 'rgba(0,0,0,.5)'; c.shadowBlur = r * .7; c.shadowOffsetY = r * .4; let f = c.createLinearGradient(x, y - r, x, y + r * 1.2); f.addColorStop(0, 'rgba(70,90,100,.42)'); f.addColorStop(.5, 'rgba(210,228,236,.3)'); f.addColorStop(1, 'rgba(255,255,255,.78)'); c.fillStyle = f; c.fill(); c.restore();
+  c.fillStyle = 'rgba(255,255,255,.95)'; c.beginPath(); c.ellipse(x - r * .34, y - r * .48, r * .24, r * .3, .5, 0, 7); c.fill(); };
+async function fuelle(g) {
+  const k = schl(g); if (!g.bild || regal.has(k)) return; const lg = getComputedStyle(document.documentElement).getPropertyValue('--lg').match(/url\(["']?(.*?)["']?\)/)?.[1], [b, logo] = await Promise.all([lade(bildUrl(g.bild)), lg && lade(lg), document.fonts?.load('40px Anton').catch(() => { })]); if (!b) return;
+  const H = 780, W = Math.round(H * b.width / b.height), c = Object.assign(document.createElement('canvas'), { width: W, height: H }), x = c.getContext('2d'), form = Object.assign(document.createElement('canvas'), { width: W, height: H }), fx = form.getContext('2d'), r = wuerfel(17 + [...k].reduce((a, z) => (a * 31 + z.charCodeAt(0)) % 99991, 7)); for (let i = 0; i < 16; i++) fx.drawImage(b, 0, 0, W, H); // Umriss: auch klares Glas wird deckend
+  // Beschlag, dann Perlen in vielen Größen, ein paar laufen herunter
+  const n = x.createLinearGradient(0, H * .12, 0, H); n.addColorStop(0, 'rgba(225,242,250,0)'); n.addColorStop(.35, 'rgba(225,242,250,.13)'); n.addColorStop(1, 'rgba(225,242,250,.2)'); x.fillStyle = n; x.fillRect(0, H * .12, W, H);
+  for (let i = 0; i < 260; i++) { x.fillStyle = `rgba(255,255,255,${.2 + r() * .35})`; x.beginPath(); x.arc(r() * W, H * (.13 + r() * .86), .6 + r() * 1.1, 0, 7); x.fill(); }
+  for (let i = 0; i < 95; i++) perle(x, r() * W, H * (.13 + r() * .85), 1.8 + r() ** 2.6 * 7);
+  for (let i = 0; i < 4; i++) { const X = W * (.12 + r() * .76), Y = H * (.2 + r() * .22), l = 34 + r() * 60, f = x.createLinearGradient(0, Y, 0, Y + l); f.addColorStop(0, 'rgba(255,255,255,0)'); f.addColorStop(1, 'rgba(255,255,255,.4)'); x.strokeStyle = f; x.lineWidth = 3.4; x.lineCap = 'round'; x.beginPath(); x.moveTo(X, Y); x.quadraticCurveTo(X + 2, Y + l / 2, X, Y + l); x.stroke(); perle(x, X, Y + l, 4.6); }
+  // Etikett
+  const y0 = H * .55, h = H * .325, farbe = g.farbe || '#b3231a', t = (g.kurz || g.name).toUpperCase(); x.fillStyle = 'rgba(0,0,0,.28)'; x.fillRect(0, y0 + 5, W, h); x.fillStyle = '#fff6e2'; x.fillRect(0, y0, W, h); x.fillStyle = farbe; x.fillRect(0, y0, W, h * .05); x.fillRect(0, y0 + h * .95, W, h * .05);
+  if (logo) { const lh = h * .47, lw = lh * logo.width / logo.height, m = Object.assign(document.createElement('canvas'), { width: Math.ceil(lw), height: Math.ceil(lh) }), q = m.getContext('2d'); q.imageSmoothingQuality = 'high'; q.drawImage(logo, 0, 0, lw, lh); q.globalCompositeOperation = 'source-in'; q.fillStyle = '#2a1a12'; q.fillRect(0, 0, lw + 1, lh + 1); x.drawImage(m, (W - lw) / 2, y0 + h * .1); }
+  let s = 62; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = `${s}px Anton, sans-serif`; s = Math.min(s, s * W * .84 / x.measureText(t).width); x.font = `${s}px Anton, sans-serif`; x.fillStyle = farbe; x.fillText(t, W / 2, y0 + h * .76);
+  const v = x.createLinearGradient(0, 0, W, 0); for (const [p, f] of [[0, 'rgba(0,0,0,.5)'], [.2, 'rgba(0,0,0,.04)'], [.32, 'rgba(255,255,255,.4)'], [.48, 'rgba(255,255,255,0)'], [.76, 'rgba(0,0,0,.03)'], [1, 'rgba(0,0,0,.45)']]) v.addColorStop(p, f); x.fillStyle = v; x.fillRect(0, y0, W, h);
+  for (let i = 0; i < 9; i++) perle(x, r() * W, y0 + h * (.06 + r() * .5), 1.8 + r() * 3.4);
+  x.globalCompositeOperation = 'destination-in'; x.drawImage(form, 0, 0); x.globalCompositeOperation = 'destination-over'; x.drawImage(b, 0, 0, W, H);
+  const blob = await new Promise(ok => c.toBlob(ok, 'image/png')); if (blob) regal.set(k, URL.createObjectURL(blob));
+}
+// Schon gezeigte Flaschen tauschen sich aus, sobald sie fertig sind
+export const abfuellen = l => Promise.all(l.map(g => fuelle(g).then(() => document.querySelectorAll(`img[data-fl="${CSS.escape(g.id)}"]`).forEach(i => { if (i.src !== flasche(g)) i.src = flasche(g); })).catch(f => console.warn(f))));
+
 const lager = new Map();
 export const lade = u => { if (!lager.has(u)) lager.set(u, new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => { lager.delete(u); ok(null); }; i.src = u; })); return lager.get(u); };
 // Fertige Pizza als Zeichenfläche: schnell genug für die ganze Wall of Pizza
@@ -49,7 +75,7 @@ export function pfeile(pl, p, karte, frisch) {
   const reihe = [...mit].sort((a, b) => ROW[p.slot[a]] - ROW[p.slot[b]]), an = {};
   for (const k of reihe) {
     const n = p.slot[k], q = n % 2, row = ROW[n], ly = H / 2 + (row - 1.5) * Math.min(H, P * 1.12) * .27, l = document.createElement('button'), nm = karte.find(z => z.id === k).name;
-    l.className = `lb ${q ? 'R' : 'L'} ${k === frisch ? 'new' : ''}`; l.dataset.weg = k; l.textContent = nm; l.setAttribute('aria-label', nm + ' entfernen'); l.style.top = ly + 'px'; const luft = Math.max(8, ox - 150); l.style[q ? 'right' : 'left'] = luft + 'px'; pl.append(l);
+    l.className = `lb ${q ? 'R' : 'L'} ${k === frisch ? 'new' : ''}`; l.dataset.weg = k; l.textContent = nm; l.setAttribute('aria-label', karte.find(z => z.id === k).muss ? nm : nm + ' entfernen'); l.style.top = ly + 'px'; const luft = Math.max(8, ox - 150); l.style[q ? 'right' : 'left'] = luft + 'px'; pl.append(l);
     const lw = luft + l.offsetWidth + 4; an[k] = { x0: q ? W - lw : lw, ly, row };
   }
   const kurve = (k, [tx, ty]) => { const { x0, ly, row } = an[k], b = (row < 2 ? -1 : 1) * P * .13, dx = tx - x0, c1 = [x0 + dx * .35, ly + b], c2 = [tx - dx * .12, ty + b * 1.15]; let vx = tx - c2[0], vy = ty - c2[1]; const v = Math.hypot(vx, vy) || 1; vx /= v; vy /= v; const e = [tx - vx * P * .02, ty - vy * P * .02];

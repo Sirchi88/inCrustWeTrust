@@ -61,7 +61,7 @@ export class Hof {
     if (!Array.isArray(k.pizzen) || !k.pizzen.length) nein('Da fehlt noch eine Pizza.');
     if (k.pizzen.length > e.maxPizzen) nein(`Mehr als ${e.maxPizzen} Pizzen pro Bestellung gehen nicht.`);
     const pizzen = k.pizzen.map(p => {
-      const ids = [...new Set(Array.isArray(p) ? p.map(String) : nein('Diese Pizza versteht der Ofen nicht.'))].filter(i => !alle.some(z => z.id === i && z.fix));
+      const ids = [...new Set(Array.isArray(p) ? [...alle.filter(z => z.muss).map(z => z.id), ...p.map(String)] : nein('Diese Pizza versteht der Ofen nicht.'))].filter(i => !alle.some(z => z.id === i && z.fix));
       if (ids.length > e.maxZutaten) nein(`Höchstens ${e.maxZutaten} Zutaten pro Pizza. Der Teig hat auch Gefühle.`);
       const z = ids.map(i => { const x = alle.find(z => z.id === i); if (!x || !(x.aktiv || schon.has(i))) nein(`${x ? x.name : 'Eine Zutat'} ist leider gerade aus. Bitte tausch sie aus.`, 409); return { id: x.id, name: x.name, preis: x.preis }; });
       return { z, preis: e.preis + z.reduce((s, x) => s + x.preis, 0) };
@@ -129,18 +129,19 @@ export class Hof {
       const e = await this.einst(), g = k.gruppen || e.gruppen;
       const neu = { ...e, design: ganz(k.design ?? e.design, 1, 6, 'Design'), preis: ganz(k.preis ?? e.preis, 0, 10000, 'Preis'), maxZutaten: ganz(k.maxZutaten ?? e.maxZutaten, 1, 8, 'Zutaten pro Pizza'), maxPizzen: ganz(k.maxPizzen ?? e.maxPizzen, 1, 6, 'Pizzen pro Bestellung'),
         ueberTitel: text(k.ueberTitel ?? e.ueberTitel, 80, 'Die Überschrift'), ueberText: text(k.ueberText ?? e.ueberText, 1200, 'Der Text'), zahlung: text(k.zahlung ?? e.zahlung, 120, 'Der Zahlungshinweis'),
-        gruppen: Object.fromEntries(['fundament', 'haupt', 'zugabe'].map(i => [i, text(g[i], 24, 'Der Gruppenname') || EINSTELLUNGEN.gruppen[i]])) };
+        gruppen: Object.fromEntries(['muss', 'fundament', 'haupt', 'zugabe'].map(i => [i, text(g[i], 24, 'Der Gruppenname') || EINSTELLUNGEN.gruppen[i]])) };
       await this.a.put('einstellungen', neu);
     } else if (was === 'zutat' || was === 'getraenk') {
       const zu = was === 'zutat', key = zu ? 'zutaten' : 'getraenke', l = await this[key](), alt = l.find(z => z.id === k.id); if (k.id && !alt) nein('Den Eintrag gibt es nicht mehr.', 404); if (!alt && l.length >= 60) nein('Mehr als 60 Einträge gehen nicht.');
       const v = { ...(alt || {}), ...k }, neu = { id: alt?.id || 'x' + kennung().slice(0, 8), name: text(v.name, 28, 'Der Name') || nein('Der Name fehlt.'), preis: ganz(v.preis ?? 0, 0, 10000, 'Preis'), aktiv: v.aktiv !== false, bild: v.bild ? muster(v.bild, /^[a-z0-9-]{1,40}$/, 'Bild') : '' };
-      if (zu) Object.assign(neu, { gruppe: muster(v.gruppe, /^(fundament|haupt|zugabe)$/, 'Gruppe'), spruch: text(v.spruch ?? '', 90, 'Der Spruch'), menge: zahl(v.menge ?? 0, 0, 1000, 'Menge'), einheit: text(v.einheit ?? 'g', 12, 'Die Einheit') || 'g', ...(alt?.fix ? { fix: true, aktiv: true, preis: 0 } : {}) });
+      if (zu) Object.assign(neu, { gruppe: alt?.fix || alt?.muss ? 'muss' : muster(v.gruppe, /^(fundament|haupt|zugabe)$/, 'Gruppe'), spruch: text(v.spruch ?? '', 90, 'Der Spruch'), menge: zahl(v.menge ?? 0, 0, 1000, 'Menge'), einheit: text(v.einheit ?? 'g', 12, 'Die Einheit') || 'g', ...(alt?.fix || alt?.muss ? { [alt.fix ? 'fix' : 'muss']: true, aktiv: true, preis: 0 } : {}) });
+      else Object.assign(neu, { spruch: text(v.spruch ?? '', 90, 'Der Spruch'), kurz: text(v.kurz ?? '', 12, 'Der Text auf dem Etikett'), farbe: v.farbe ? muster(v.farbe, /^#[0-9a-f]{6}$/i, 'Farbe') : '#b3231a' });
       alt ? l.splice(l.indexOf(alt), 1, neu) : l.push(neu); await this.a.put(key, l);
     } else if (was === 'schieben') {
       const key = k.art === 'getraenk' ? 'getraenke' : 'zutaten', l = await this[key](), i = l.findIndex(z => z.id === k.id), r = k.richtung < 0 ? -1 : 1; if (i < 0) nein('Den Eintrag gibt es nicht mehr.', 404);
       let j = i + r; while (l[j] && l[j].gruppe !== l[i].gruppe) j += r; if (l[j]) { [l[i], l[j]] = [l[j], l[i]]; await this.a.put(key, l); }
     } else if (was === 'loeschen') {
-      const key = k.art === 'getraenk' ? 'getraenke' : 'zutaten', l = await this[key](), z = l.find(y => y.id === k.id); if (z?.fix) nein('Die Soße bleibt. Ohne die läuft nichts.');
+      const key = k.art === 'getraenk' ? 'getraenke' : 'zutaten', l = await this[key](), z = l.find(y => y.id === k.id); if (z?.fix || z?.muss) nein('Must Have bleibt. Ohne läuft hier nichts.');
       await this.a.put(key, l.filter(y => y.id !== k.id)); if (z?.bild.startsWith('b-')) await this.a.delete('bild:' + z.bild);
     } else if (was === 'bild') {
       const d = Array.isArray(k.bilder) ? k.bilder.slice(0, 4) : []; if (!d.length) nein('Kein Bild angekommen.');

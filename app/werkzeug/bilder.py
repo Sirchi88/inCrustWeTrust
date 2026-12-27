@@ -71,3 +71,9 @@ def flaschen(f,ns,boden):
         im=img(np.dstack([rgb,al*m*255]));im=im.crop(im.getbbox());print(nme,im.size);im.thumbnail((400,520),Image.LANCZOS);im.save(f"{Z}{nme}.webp",quality=86)
 flaschen("getraenke1.jpg",["cola","spezi","spezi2","energy","sprudel","still"],657)
 flaschen("getraenke2.jpg",["helles","alkfrei","schorle","rotwein"],682)
+# Tomaten: weisser Hintergrund, der graue Schatten hat kaum Farbe und faellt dadurch weg
+def tomaten():
+    a=np.asarray(Image.open("original/tomaten.jpg").convert("RGB")).astype(float);ch=nd.gaussian_filter(a.max(-1)-a.min(-1),.7);al=np.clip((ch-34)/34,0,1)
+    lab,n=nd.label(al>.4);sz=nd.sum(al>.4,lab,range(1,n+1));k=nd.binary_fill_holes(nd.binary_closing(lab==1+int(np.argmax(sz)),iterations=3));innen=nd.binary_erosion(k,iterations=3)
+    al=np.where(innen,1,al*nd.binary_dilation(k,iterations=2));w=np.maximum(al,.05)[...,None];rgb=(a-245*(1-w))/w;im=img(np.dstack([rgb,al*255]));im=im.crop(im.getbbox());im.thumbnail((420,420),Image.LANCZOS);im.save(Z+"tomaten.webp",quality=88);print("tomaten",im.size)
+tomaten()

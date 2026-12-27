@@ -1,10 +1,11 @@
 // Startbestand: gilt nur beim allerersten Start. Danach wird alles im Admin-Bereich gepflegt.
 const z = (id, gruppe, name, spruch, menge, einheit, mehr = {}) => ({ id, gruppe, name, spruch, preis: 0, aktiv: true, bild: id, menge, einheit, ...mehr });
 export const ZUTATEN = [
-  z('sosse', 'fundament', 'San-Marzano-Soße', 'Ohne die läuft hier gar nichts.', 80, 'g', { fix: true, bild: '' }),
-  z('kaese', 'fundament', 'Fior di Latte', 'Zieht Fäden. Und Blicke.', 90, 'g'),
-  z('parmesan', 'fundament', 'Parmesan', 'Alt, hart und trotzdem beliebt.', 10, 'g'),
-  z('gorgonzola', 'fundament', 'Gorgonzola', 'Riecht wie Sporttasche, schmeckt wie Urlaub.', 40, 'g'),
+  // fix: steckt in jeder Pizza, ohne eigens gezeichnet zu werden. muss: liegt immer drauf und lässt sich nicht abwählen.
+  z('sosse', 'muss', 'San-Marzano-Tomaten', 'Ohne die läuft hier gar nichts.', 80, 'g', { fix: true, bild: 'tomaten' }),
+  z('kaese', 'muss', 'Fior di Latte', 'Zieht Fäden. Und Blicke.', 90, 'g', { muss: true }),
+  z('parmesan', 'fundament', 'Parmesan', 'Alt, hart und trotzdem beliebt – eigentlich Must Have.', 10, 'g'),
+  z('gorgonzola', 'fundament', 'Gorgonzola', 'Riecht wie Sporttasche, schmeckt wie Urlaub – Vorsicht, sehr intensiv.', 40, 'g'),
   z('salami', 'haupt', 'Salami', 'Der sichere Hafen für Entscheidungsschwache.', 40, 'g'),
   z('scharf', 'haupt', 'Scharfe Salami', 'Brennt zweimal.', 40, 'g'),
   z('schinken', 'haupt', 'Schinken', 'Das Schwein ist nicht umsonst gestorben.', 40, 'g'),
@@ -21,16 +22,22 @@ export const ZUTATEN = [
   z('chilioel', 'zugabe', 'Scharfes Chiliöl', 'Du wolltest es so.', 5, 'ml'),
   z('pesto', 'zugabe', 'Pesto of the Day', 'Jeden Abend anders. Wie Danis Laune.', 15, 'g'),
 ];
-const g = (id, name, preis, aktiv = true) => ({ id, name, preis, aktiv, bild: id });
+// kurz steht auf dem Etikett der Flasche, farbe gilt für Etikett und Hintergrund
+const g = (id, name, preis, kurz, farbe, spruch, aktiv = true) => ({ id, name, preis, aktiv, bild: id, kurz, farbe, spruch });
 export const GETRAENKE = [
-  g('cola', 'Paulaner Cola', 250), g('spezi', 'Paulaner Spezi', 250), g('spezi2', 'Flötzinger Spezi', 250), g('energy', 'Spezi Energy', 300),
-  g('sprudel', 'Wasser mit Kohlensäure', 200), g('still', 'Wasser ohne Kohlensäure', 200),
+  g('cola', 'Paulaner Cola', 250, 'Cola', '#b3231a', 'Schwarz wie die Nacht. Nur süßer.'),
+  g('spezi', 'Paulaner Spezi', 250, 'Spezi', '#c9560f', 'Für alle, die sich nicht entscheiden können.'),
+  g('spezi2', 'Flötzinger Spezi', 250, 'Spezi', '#1f4fa3', 'Für Kenner. Sagen die Kenner.'),
+  g('energy', 'Spezi Energy', 300, 'Energy', '#2b2422', 'Schlafen kannst du nächstes Jahr.'),
+  g('sprudel', 'Wasser mit Kohlensäure', 200, 'Sprudel', '#1c7443', 'Mit Bläschen. Man gönnt sich ja sonst nichts.'),
+  g('still', 'Wasser ohne Kohlensäure', 200, 'Still', '#476f7b', 'Redet nicht viel.'),
   // Preise dafür legt Dani erst fest, deshalb noch ausgeblendet
-  g('helles', 'Helles', 300, false), g('alkfrei', 'Alkoholfreies Bier', 300, false), g('schorle', 'Apfelschorle', 250, false), g('rotwein', 'Rotwein (Flasche)', 1200, false),
+  g('helles', 'Helles', 300, 'Helles', '#946a10', 'Grundnahrungsmittel.', false), g('alkfrei', 'Alkoholfreies Bier', 300, 'Alkfrei', '#2b5cae', 'Für Fahrer und andere Helden.', false),
+  g('schorle', 'Apfelschorle', 250, 'Schorle', '#2f7d3f', 'Ein Apfel am Tag. Nur flüssig.', false), g('rotwein', 'Rotwein (Flasche)', 1200, 'Rotwein', '#6e1a2b', 'Teilen ist freiwillig.', false),
 ];
 export const EINSTELLUNGEN = {
   design: 6, preis: 500, maxZutaten: 8, maxPizzen: 2, takt: 10,
-  gruppen: { fundament: 'Fundament', haupt: 'Hauptdarsteller', zugabe: 'Zugabe' },
+  gruppen: { muss: 'Must Have', fundament: 'Fundament', haupt: 'Hauptdarsteller', zugabe: 'Zugabe' },
   ueberTitel: 'Ein Ofen, ein Hof, ein paar Freunde.',
   ueberText: 'Ich bin Dani und ich rede zu viel über Teig. Der liegt 48 Stunden rum und wird dabei immer besser. Bei mir klappt das leider nicht.\n\nEine Größe, eine Soße, Tomaten aus San Marzano. Den Rest entscheidest du. Ich verurteile niemanden. Außer du fragst nach Ananas.',
   zahlung: 'Bezahlt wird bar beim Abholen.',
