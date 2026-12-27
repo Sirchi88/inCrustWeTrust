@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Hof-Pizza Splash und Knöpfe</title>
+<meta name="claude:search" content="Zwölf bewegte Entwürfe für die Hof-Pizza-Bestellseite: sechs Startanimationen, in denen das Logo zur Pizza wird und in die Startseite springt, und sechs runde Knopf-Looks mit Drück-, Flug- und Sende-Effekt. Unten lassen sich beide kombinieren. Cremefarbener Plakatstil mit Rot.">
+<style>/*DATEN*/
+:root{color-scheme:light;--ink:#2a1a12;--rot:#c62a18;--cr:#fbf2df;--cr2:#eedfc2;--gr:#1c6b38}
+*{box-sizing:border-box;min-width:0}html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--cr2);color:var(--ink);font:16px/1.45 Archivo,system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}:focus-visible{outline:3px solid #2b6cff;outline-offset:3px}
+h1,h2,h3{font-family:Anton,Impact,sans-serif;font-weight:400;text-transform:uppercase;line-height:1.06;margin:0}p{margin:0}
+header{background:var(--rot);color:#fff3df;padding:34px 20px 30px;text-align:center}header h1{font-size:clamp(40px,12vw,80px)}header p{max-width:32em;margin:10px auto 0;font-size:17px}
+section.teil{padding:44px 0 16px;max-width:1240px;margin:auto}.teil>h2{font-size:clamp(34px,10vw,56px);color:var(--rot);padding:0 20px}.teil>p{padding:6px 20px 0;max-width:46em}
+.gr{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:48px 24px;margin-top:26px;padding:0 20px}
+.kt h3{font-size:27px;margin-bottom:4px}.kt h3 b{font-weight:400;color:var(--rot);margin-right:9px}.kt>p{max-width:34em}
+.link{font-weight:600;text-decoration:underline;text-underline-offset:4px;min-height:44px;padding:0 10px}.zw{display:flex;justify-content:center;gap:14px;margin-top:6px}
+
+/* Bühne: echte Startseite */
+.st{position:relative;overflow:hidden;background:var(--cr2);user-select:none;-webkit-user-select:none;isolation:isolate}
+.kt .st,.zus .st{width:min(100%,292px);aspect-ratio:390/780;margin:14px auto 0;border-radius:34px;box-shadow:0 0 0 7px #1b1310,0 22px 34px #5a371a55}
+.st .rot,.st .app,.st .lay{position:absolute;inset:0}.st .rot{background:var(--rot)}.st .app{background:linear-gradient(#f6ebd4 60%,#eedfc3);overflow:hidden;container-type:inline-size}
+.app>img{position:absolute;display:block}.app .gd{left:0;top:0;width:100%}.app .sl,.app .sr{width:62.6%;aspect-ratio:1;top:43.6cqw}.app .sl{left:-49.7%}.app .sr{left:87.1%}
+.app .tief{position:absolute;left:5.1%;right:5.1%;bottom:6.2cqw;text-align:center;font-size:4.1cqw;font-style:italic}.app .tief u{text-underline-offset:.25em}.app .kn{width:100%;font-size:4.6cqw!important;min-height:14.4cqw;margin-bottom:4cqw;font-style:normal}
+.st .lay{pointer-events:none}.lay>*{position:absolute}.lg{background:currentColor;-webkit-mask:var(--logo) center/contain no-repeat;mask:var(--logo) center/contain no-repeat}
+.lay .w{font:400 40px/1 Anton,Impact,sans-serif;text-transform:uppercase;white-space:nowrap;color:#fff3df}.lay .st8{position:absolute;inset:0}.lay img{display:block}
+#voll{position:fixed;inset:0;z-index:50;display:none;background:#1b1310}#voll.an{display:block}#voll .st{height:100%;max-width:480px;margin:auto}#voll>div:last-child{position:absolute;left:0;right:0;top:max(10px,env(safe-area-inset-top));display:flex;justify-content:center;gap:10px;z-index:3}#voll>div:last-child button{background:#1b1310;color:#fff;border-radius:99px;min-height:44px;padding:0 18px;font-weight:600;opacity:0;transition:opacity .3s;pointer-events:none}#voll.fertig>div:last-child button{opacity:.92;pointer-events:auto}
+
+/* Knöpfe */
+.kn{--f:var(--rot);--t:#fff;position:relative;display:flex;align-items:center;justify-content:center;width:100%;min-height:58px;padding:8px 26px;background:var(--f);color:var(--t);font-weight:700;font-size:18px;line-height:1.2;transition:transform .5s cubic-bezier(.3,2.3,.5,1),box-shadow .2s,background-color .15s,color .15s}
+.kn.dr{transform:scale(.91);transition:transform .09s,box-shadow .09s,background-color .06s,color .06s}.kn i{display:none}.kn.pl{width:48px;min-height:48px;padding:0;font-size:27px;line-height:1;flex:none}.kn.pl.dr{transform:scale(.84)}
+.k1 .kn{border-radius:99px;box-shadow:0 10px 20px #c62a1840}.k1 .kn.dr{box-shadow:0 3px 7px #c62a1855}
+.k2 .kn{border-radius:20px;box-shadow:0 7px 0 #861708,0 13px 16px #5a1a0a3d;margin-bottom:7px}.k2 .kn.dr{transform:translateY(6px) scale(.975,.95);box-shadow:0 1px 0 #861708,0 3px 5px #5a1a0a3d}.k2 .kn.pl{border-radius:16px}
+.k3 .kn{border-radius:18px;background:linear-gradient(#e2503a,#c62a18 52%,#ae2011);box-shadow:inset 0 1.5px 0 #ffb8a4,inset 0 -2px 3px #7f150766,0 5px 12px #5a1a0a4d}.k3 .kn.pl{border-radius:15px}
+.k4 .kn{border-radius:99px;background:#fffaf0;color:var(--rot);box-shadow:inset 0 0 0 3px var(--rot)}.k4 .kn.dr{background:var(--rot);color:#fff}
+.k5 .kn{border-radius:99px;box-shadow:0 6px 12px #5a371a55;background:var(--rot);isolation:isolate}.k5 .kn::before{content:"";position:absolute;inset:0;border-radius:inherit;z-index:-1;border:8px solid #0000;background:linear-gradient(#c62a18,#b22413) padding-box,radial-gradient(9px 5px at 12% 5%,#5d2c0c,#5d2c0c00 95%) border-box,radial-gradient(13px 5px at 34% 97%,#6d3510,#6d351000 95%) border-box,radial-gradient(11px 4px at 58% 3%,#6d3510,#6d351000 95%) border-box,radial-gradient(9px 6px at 81% 96%,#5d2c0c,#5d2c0c00 95%) border-box,radial-gradient(5px 11px at 99% 42%,#6d3510,#6d351000 95%) border-box,radial-gradient(5px 9px at 1% 60%,#5d2c0c,#5d2c0c00 95%) border-box,linear-gradient(#f3cf8c,#dfa656 45%,#bb7630) border-box}.k5 .kn{background:none;min-height:64px}.k5 .kn.pl{min-height:52px;width:52px}.k5 .kn.pl::before{border-width:6px}
+.k6 .kn{border-radius:99px;justify-content:space-between;padding:6px 7px 6px 26px;box-shadow:0 8px 16px #c62a1833}.k6 .kn i{display:block;width:46px;height:46px;border-radius:50%;background:#fff3df var(--pz) center/92% no-repeat;transition:transform .7s cubic-bezier(.3,1.5,.5,1)}.k6 .kn.dr i{transform:rotate(200deg) scale(.86);transition:transform .25s}.k6 .kn.pl{justify-content:center;padding:0;box-shadow:none}.k6 .kn.pl i{display:none}.app .k6 .kn i{width:11.5cqw;height:11.5cqw}
+.fl{background:#fffaf0;border-radius:24px;padding:18px;margin-top:14px;display:grid;gap:18px;overflow:clip;overflow-clip-margin:20px}
+.fl .bau{display:grid;grid-template-columns:128px 1fr;gap:14px;align-items:center}.pzz{position:relative;width:128px;height:128px}.pzz>img{position:absolute}.pzz>img:first-child{inset:0;width:100%}.pzz b{position:absolute;right:-3px;top:0;min-width:32px;height:32px;border-radius:16px;background:var(--gr);color:#fff;font:400 18px/32px Anton,sans-serif;text-align:center;z-index:3}
+.zu{display:flex;align-items:center;gap:8px;font-weight:600}.zu+.zu{margin-top:12px}.zu span{flex:1}
+.flug{position:fixed;left:0;top:0;z-index:60;pointer-events:none}
+.sd{position:relative;height:88px;display:grid;place-items:center}.sd .kn{margin-top:0}.sd .bk{position:absolute;left:0;right:0;top:50%;height:12px;margin-top:-6px;border-radius:9px;background:#dccdae;overflow:hidden;opacity:0;pointer-events:none}.sd .bk s{display:block;height:100%;background:var(--gr);border-radius:9px;transform-origin:0 0;transform:translateX(-100%)}.sd .ok{position:absolute;inset:0;display:grid;justify-items:center;align-content:center;gap:5px;font-weight:700;opacity:0;pointer-events:none}.ok svg{width:52px;height:52px}
+.zus{background:var(--rot);color:#fff3df;margin-top:44px;padding:44px 20px calc(56px + env(safe-area-inset-bottom));text-align:center}.zus h2{font-size:clamp(34px,10vw,56px)}.zus .wahl{max-width:420px;margin:18px auto 0;text-align:left;display:grid;gap:14px}.zus .wahl>div{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin-top:5px}.zus .wahl button{min-height:46px;border-radius:12px;background:#ffffff26;font:400 20px Anton,sans-serif}.zus .wahl [aria-pressed=true]{background:#fff3df;color:var(--rot)}.zus .st{margin-top:24px}.zus .fl{max-width:420px;margin:26px auto 0;color:var(--ink);text-align:left}.zus .link{color:inherit}
+</style></head><body>
+<header><h1>Splash und Knöpfe</h1><p>Sechs Startanimationen und sechs Knopf-Looks. Alles ist echt bewegt: antippen, drücken, ausprobieren.</p></header>
+<section class="teil"><h2>Der Splash-Screen</h2><p>Aus deinem Logo wird eine Pizza. Sie hüpft runter, springt hoch und landet genau da, wo sie auf deiner Startseite liegt. Am besten im Vollbild ansehen.</p><div class="gr" id="sp"></div></section>
+<section class="teil"><h2>Die Knöpfe</h2><p>Jeder Look kann alle drei Effekte aus dem Video: Er drückt sich zusammen, Zutaten fliegen auf die Pizza, und beim Absenden wird er zum Balken und dann zum Haken.</p><div class="gr" id="kn"></div></section>
+<section class="zus" id="zus"><h2>Deine Mischung</h2><div class="wahl"><div style="display:block">Splash<div id="ws" style="display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin-top:5px"></div></div><div style="display:block">Knopf<div id="wk" style="display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin-top:5px"></div></div></div><div id="misch"></div></section>
+<div id="voll" role="dialog" aria-label="Vollbild"><div id="vs" style="height:100%"></div><div><button id="nochv">Nochmal</button><button id="zuv">Schließen</button></div></div>
+<script>{
+const B=/*BILDER*/{},$=(s,e=document)=>e.querySelector(s),ruhig=matchMedia('(prefers-reduced-motion:reduce)').matches;
+document.documentElement.style.setProperty('--logo',`url(${B.logo})`);document.documentElement.style.setProperty('--pz',`url(${B.klein})`);
+const SP=[['Der Klassiker','Am nächsten am Video: Logo, dann der Schriftzug. Der zieht sich zu einer Mini-Pizza zusammen, taucht ab, springt hoch und reißt die Seite auf.'],['Die Münze','Dein Logo dreht sich wie eine Münze. Auf der Rückseite ist die Pizza.'],['Vom Teig zur Pizza','Das Logo wird zur Teigkugel, klatscht unten auf und wird beim Hochwerfen fertig gebacken.'],['Acht Stücke','Acht Stücke setzen sich zur Pizza zusammen. Beim Landen zerspringt das Rot wie eine geschnittene Pizza.'],['Hüpf über den Namen','Die Mini-Pizza hüpft Wort für Wort über „In Crust We Trust“ nach unten und springt dann hoch.'],['Die ganze Bande','Aus dem Logo purzeln vier Pizzen. Jede landet auf ihrem Platz im Pizza-Kreisel.']];
+const KN=[['Pille','Ganz rund mit weichem Schatten. Am nächsten am Video.'],['Dicke Taste','Hat eine echte Kante und drückt sich richtig nach unten.'],['Weich','Leicht abgerundet mit sanftem Glanz.'],['Umriss','Hell mit rotem Rand. Wird beim Drücken komplett rot.'],['Pizzarand','Tomatenrot in der Mitte, außen herum gebackene Kruste.'],['Mit Mini-Pizza','Rechts sitzt eine kleine Pizza, die beim Drücken losrollt.']];
+let ws=0,wk=0;
+const buehne=k=>`<div class="st"><div class="rot"></div><div class="app"><img class="gd" alt="" src="${B.grund}"><img class="sl" alt="" src="${B.diavolo}"><img class="sr" alt="" src="${B.schinken}"><div class="tief k${k+1}"><button class="kn" tabindex="-1">Bau deine Pizza<i></i></button><u>Ich habe schon bestellt</u></div></div><div class="lay"></div></div>`;
+const RUNTER='cubic-bezier(.45,0,.85,.55)',HOCH='cubic-bezier(.12,.62,.3,1)',FEDER='cubic-bezier(.3,1.6,.5,1)',SANFT='cubic-bezier(.4,0,.2,1)';
+
+// Spielt Splash n auf einer Bühne. Koordinaten wie auf einem 390 breiten Handy.
+function spiel(st,n,still){
+  (st._a||[]).forEach(a=>a.cancel());const A=st._a=[],lay=$('.lay',st),app=$('.app',st),rot=$('.rot',st),k=st.clientWidth/390,H=st.clientHeight/k,M=H/2,tief=H*.76;lay.innerHTML='';rot.style.visibility='';
+  const an=(e,f,at,d,ez='linear')=>{const a=e.animate(f,{delay:at,duration:d,easing:ez,fill:'both'});A.push(a);return a};
+  // Dasselbe Element über mehrere Stationen: [Zeit, Transform, Easing bis zur nächsten]
+  const zug=(e,s,mehr)=>{const a=s[0][0],b=s.at(-1)[0];return an(e,s.map(x=>({offset:(x[0]-a)/(b-a),transform:x[1],easing:x[2]||'linear',...(x[3]||{})})),a,b-a)};
+  const el=(html,x,y,w,h)=>{const e=document.createElement('div');e.innerHTML=html;const c=e.firstElementChild;Object.assign(c.style,{left:(x-w/2)*k+'px',top:(y-h/2)*k+'px',width:w*k+'px',height:h*k+'px'});lay.append(c);return c};
+  const PX=195.5,G=Math.max(220,Math.min(359,H-360)),PY=235+G/2,t=(x,y,s,r=0,sx=1,sy=1)=>`translate(${(x-PX)*k}px,${(y-PY)*k}px) scale(${s*sx},${s*sy}) rotate(${r}deg)`,l=(x,y,s,r=0,sx=1,sy=1)=>`translate(${x*k}px,${y*k}px) scale(${s*sx},${s*sy}) rotate(${r}deg)`;
+  const bild=(q,x=PX,y=PY,g=G)=>el(`<img alt="" src="${q}">`,x,y,g,g);
+  let ende=2900;const auf=(at,d=560,x=PX,y=PY)=>{an(app,[{clipPath:`circle(0px at ${x*k}px ${y*k}px)`},{clipPath:`circle(${1000*k}px at ${x*k}px ${y*k}px)`}],at,d,'cubic-bezier(.5,0,.6,1)')};
+  const seiten=at=>{const [a,b]=[$('.sl',st),$('.sr',st)];an(a,[{transform:`translateX(${-70*k}px) rotate(-50deg)`},{transform:'none'}],at,650,FEDER);an(b,[{transform:`translateX(${70*k}px) rotate(50deg)`},{transform:'none'}],at,650,FEDER)};
+  const logoZiel=at=>{const c=el('<div class="lg" style="color:#2a1a12"></div>',96.5,78,105,114);an(c,[{opacity:0,transform:'scale(.6)'},{opacity:1,transform:'none'}],at,380,FEDER);return c};
+  const blatt=at=>{const b=bild(B.blatt,42,259.500,120);an(b,[{opacity:0,transform:`translate(${-50*k}px,${-60*k}px) rotate(-90deg)`},{opacity:1,transform:'none'}],at,520,HOCH)};
+  const logo=(f='#fff3df',g=190)=>el(`<div class="lg" style="color:${f}"></div>`,195,M,g,g*664/614);
+  // Gemeinsamer Schluss: abtauchen, stauchen, hochspringen, einrasten
+  const sprung=(p,at,vor,s=.13)=>zug(p,[...vor,[at,t(195,M,s),RUNTER],[at+300,t(195,tief,s,60),'ease-out'],[at+375,t(195,tief+6,s,60,1.35,.62),HOCH],[at+800,t(PX,PY-26,1.07,322),'ease-in-out'],[at+1000,t(PX,PY,1,360)]]);
+  if(still||ruhig&&still!==0){logoZiel(0);const p=bild(B.salami);blatt(0);A.forEach(a=>a.finish());st._fertig?.();return}
+  if(n===0){
+    const g=logo();zug(g,[[0,'scale(.7)',FEDER,{opacity:0}],[320,'none','linear',{opacity:1}],[620,'none','ease-in',{opacity:1}],[840,'scale(.18)','linear',{opacity:0}]]);
+    const w=el('<div class="w" style="text-align:center">In Crust We Trust</div>',195,M,340,46);w.style.fontSize=43*k+'px';w.style.lineHeight=46*k+'px';an(w,[{clipPath:'inset(-10% 50%)',offset:0,easing:HOCH},{clipPath:'inset(-10% 0%)',offset:.33},{clipPath:'inset(-10% 0%)',offset:.7,easing:'cubic-bezier(.6,0,.9,.4)'},{clipPath:'inset(-10% 50%)',offset:1}],780,1000);
+    const p=bild(B.salami);sprung(p,1960,[[1700,t(195,M,0,-180),FEDER]]);auf(2380);seiten(2560);logoZiel(2700);blatt(2700);ende=3250}
+  if(n===1){
+    const m=el(`<div style="transform-style:preserve-3d"><div class="v"></div><img class="h" alt="" src="${B.salami}"></div>`,195,M,206,206),v=$('.v',m),h=$('.h',m);v.style.cssText='position:absolute;inset:0;border-radius:50%;background:#fff3df;display:grid;place-items:center;backface-visibility:hidden;-webkit-backface-visibility:hidden';v.innerHTML=`<div class="lg" style="width:80%;height:86%;color:#c62a18"></div>`;h.style.cssText='position:absolute;inset:0;width:100%;height:100%;transform:rotateY(180deg);backface-visibility:hidden;-webkit-backface-visibility:hidden';
+    const y=(r,s)=>`perspective(${900*k}px) scale(${s}) rotateY(${r}deg)`;an(m,[{transform:y(0,.01),offset:0,easing:FEDER},{transform:y(0,1),offset:.2},{transform:y(0,1),offset:.38,easing:'cubic-bezier(.5,0,.4,1)'},{transform:y(900,.3),offset:.999},{transform:y(900,0),offset:1}],0,1652);
+    const p=bild(B.salami),s0=206*.3/G;an(p,[{opacity:0},{opacity:1}],1640,2);sprung(p,1720,[[1640,t(195,M,s0,0)]],s0);auf(2140);seiten(2320);logoZiel(2460);blatt(2460);ende=3000}
+  if(n===2){
+    const g=logo();zug(g,[[0,'scale(.7)',FEDER,{opacity:0}],[320,'none','linear',{opacity:1}],[620,'none',SANFT,{opacity:1}],[900,'scale(.3)','linear',{opacity:0}]]);
+    const b=el('<div style="border-radius:50%;background:radial-gradient(circle at 36% 28%,#fffaf0,#f1dcb4 62%,#cfa871)"></div>',195,M,74,74);zug(b,[[660,l(0,0,0),FEDER],[940,l(0,0,1),RUNTER],[1290,l(0,tief-M,1),'ease-out'],[1370,l(0,tief-M+16,1,0,2.3,.4),'linear',{opacity:1}],[1400,l(0,tief-M+16,1,0,2.6,.35),'linear',{opacity:0}]]);
+    const T=bild(B.teig),p=bild(B.salami),w=[[1340,t(195,tief+16,.44,0,1.2,.3),'ease-out'],[1460,t(195,tief+8,.5,0,1.12,.55),HOCH],[2010,t(PX,PY-60,.86,410),'cubic-bezier(.5,0,.7,.6)'],[2230,t(PX,PY+8,1.05,540),'ease-out'],[2380,t(PX,PY,1,540)]];zug(T,w);zug(p,w.map(x=>[...x]));p.style.rotate='180deg';T.style.rotate='180deg';an(T,[{opacity:0},{opacity:1}],1335,5);an(p,[{opacity:0},{opacity:1}],1700,380);auf(1960);seiten(2160);logoZiel(2300);blatt(2300);ende=2850}
+  if(n===3){
+    const g=logo();zug(g,[[0,'scale(.7)',FEDER,{opacity:0}],[320,'none','linear',{opacity:1}],[640,'none',SANFT,{opacity:1}],[980,'scale(.35)','linear',{opacity:0}]]);
+    // Rot in acht Keilen über der Startseite, darauf die Pizza aus acht Stücken
+    const kl=i=>{const p=w=>`${50+75*Math.cos(w)}% ${50+75*Math.sin(w)}%`,w=(i-.5)*Math.PI/4;const c=w+Math.PI/8;return `polygon(${50-.5*Math.cos(c)}% ${50-.5*Math.sin(c)}%,${p(w-.006)},${p(w+Math.PI/4+.006)})`};
+    for(let i=0;i<8;i++){const w=i*Math.PI/4,r=el('<div></div>',PX,PY,1900,1900);r.style.background='#c62a18';r.style.clipPath=kl(i);lay.prepend(r);an(r,[{transform:'none'},{transform:`translate(${Math.cos(w)*760*k}px,${Math.sin(w)*760*k}px)`}],2330,620,'cubic-bezier(.5,0,.75,.4)')}
+    const p=el('<div></div>',PX,PY,G,G);for(let i=0;i<8;i++){const w=i*Math.PI/4,q=document.createElement('img');q.src=B.salami;q.alt='';q.style.cssText=`position:absolute;inset:0;width:100%;height:100%;clip-path:${kl(i)}`;p.append(q);an(q,[{transform:`translate(${Math.cos(w)*1500*k}px,${Math.sin(w)*1500*k}px) rotate(120deg)`,opacity:1},{transform:`translate(${Math.cos(w)*45*k}px,${Math.sin(w)*45*k}px)`,offset:.75},{transform:'none'}],560+i*45,560,HOCH)}
+    sprung(p,1560,[[500,t(195,M,.34)],[1300,t(195,M,.34),SANFT]],.2);seiten(2420);logoZiel(2560);blatt(2560);rot.style.visibility='hidden';ende=3150}
+  if(n===4){
+    const g=logo('#fff3df',150);zug(g,[[0,l(0,95-M,.6),FEDER,{opacity:0}],[300,l(0,95-M,1),'linear',{opacity:1}],[520,l(0,95-M,1),SANFT,{opacity:1}],[720,l(0,95-M,.25),'linear',{opacity:0}]]);
+    const W=[['In',95],['Crust',225],['We',120],['Trust',245]],y0=H*.33,d=H*.135,gr=74,p=bild(B.salami),s=.145,o=gr/2+22,z=[[560,t(195,95,0,-90),FEDER],[760,t(195,95,s,0),RUNTER]];
+    let T=1030;W.forEach(([w,x],i)=>{const y=y0+i*d,e=el(`<div class="w" style="text-align:center">${w}</div>`,x,y,240,gr);e.style.fontSize=gr*.95*k+'px';e.style.lineHeight=gr*k+'px';e.style.transformOrigin='50% 100%';const an0=120+i*70,hit=T;
+      zug(e,[[an0,`translateY(${30*k}px)`,HOCH,{opacity:0}],[an0+300,'none','linear',{opacity:1}],[hit,'none','ease-out',{opacity:1}],[hit+80,'scale(1.08,.76)',FEDER,{opacity:1}],[hit+330,'none','linear',{opacity:1}]]);
+      z.push([hit,t(x,y-o,s,90*(i+1)),'ease-out'],[hit+70,t(x,y-o+15,s,90*(i+1),1.25,.72),HOCH]);
+      if(i<3){const nx=W[i+1][1];z.push([hit+215,t((x+nx)/2,y-o-26,s,90*(i+1)+50),RUNTER]);T=hit+375}});
+    z.push([T+300,t(195,tief+70>H-40?H-60:tief+70,s,470),'ease-out'],[T+370,t(195,(tief+70>H-40?H-60:tief+70)+6,s,470,1.35,.62),HOCH],[T+810,t(PX,PY-26,1.07,690),'ease-in-out'],[T+1010,t(PX,PY,1,720)]);z[z.length-5][2]=HOCH;zug(p,z);auf(T+430);
+    lay.querySelectorAll('.w').forEach(e=>{e.animate([{visibility:'hidden'},{visibility:'hidden'}],{delay:T+640,duration:1,fill:'forwards'})});lay.append(p);seiten(T+610);logoZiel(T+750);blatt(T+750);ende=T+1300}
+  if(n===5){
+    const g=logo();zug(g,[[0,'scale(.7)',FEDER,{opacity:0}],[320,'none','linear',{opacity:1}],[620,'none',SANFT,{opacity:1}],[760,'scale(1.14)','ease-in',{opacity:1}],[900,'scale(.2)','linear',{opacity:0}]]);
+    const L=[-72,PY+75],R=[462,PY+75],Z=[[B.mozzarella,195,H+260,.7,320,300],[B.diavolo,L[0],L[1],.68,80,200],[B.schinken,R[0],R[1],.68,310,100],[B.salami,PX,PY,1,195,0]];
+    Z.forEach(([q,x,y,s,bx,v],i)=>{const p=bild(q),b=820+i*110,c=[1,-1,1,-1][i]*0+bx,e=b+1250;zug(p,[[b,t(195,M,0,-120),HOCH],[b+190,t((195+c)/2,M-110,.17,0),RUNTER],[b+520,t(c,tief+20,.17,120),'ease-out'],[b+590,t(c,tief+27,.17,120,1.35,.62),HOCH],[b+1010,t(x+(x-195)*.04,y-24,s*1.06,335),'ease-in-out'],[e,t(x,y,s,360)]]);if(i&&i<3)p.dataset.w=1});
+    const [a,c]=[$('.sl',st),$('.sr',st)];[a,c].forEach(e=>an(e,[{opacity:0},{opacity:0}],0,1));auf(1780,620);logoZiel(2150);blatt(2200);ende=2650}
+  const m=an(lay,[{opacity:1},{opacity:1}],0,ende);m.onfinish=()=>st._fertig?.();
+}
+const schau=new IntersectionObserver(l=>l.forEach(e=>{if(e.isIntersecting&&!e.target._los){e.target._los=1;spiel(e.target,+e.target.dataset.n)}}),{threshold:.55});
+
+// Knopf-Muster mit allen drei Effekten
+const muster=k=>`<div class="fl k${k+1}"><div class="bau"><div class="pzz"><img alt="" src="${B.teig}"><b aria-live="polite">0</b></div><div>${[['Salami','salami0'],['Käse','kaese0'],['Basilikum','basilikum0']].map(([n,b])=>`<div class="zu"><span>${n}</span><button class="kn pl" data-z="${b}" aria-label="${n} drauf">+<i></i></button></div>`).join('')}</div></div><button class="kn">Bau deine Pizza<i></i></button><div class="sd"><button class="kn" data-send>Ab in den Ofen<i></i></button><div class="bk"><s></s></div><div class="ok" role="status"><svg viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="26" fill="#1c6b38"/><path d="M15 27l8 8 15-17" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" pathLength="1" stroke-dasharray="1"/></svg>Ist im Ofen!</div></div></div>`;
+const ORT=[[34,30],[66,34],[50,58],[28,60],[72,62],[48,27],[50,78],[36,45]];
+function flieg(b){
+  const z=$('.pzz',b.closest('.fl')),zahl=$('b',z);let n=z._n||0;if(n===8){z.querySelectorAll('img:not(:first-child)').forEach(e=>e.remove());n=0}z._n=n+1;
+  const g=36,i=document.createElement('img');i.src=B[b.dataset.z];i.alt='';i.style.cssText=`width:${g}px;height:${g}px;object-fit:contain;left:calc(${ORT[n][0]}% - ${g/2}px);top:calc(${ORT[n][1]}% - ${g/2}px);rotate:${n*70}deg;visibility:hidden`;z.append(i);
+  const r=b.getBoundingClientRect(),q=z.getBoundingClientRect(),x0=r.left+r.width/2,y0=r.top+r.height/2,x1=q.left+ORT[n][0]/100*q.width,y1=q.top+ORT[n][1]/100*q.height,f=i.cloneNode();f.className='flug';f.style.cssText=`width:54px;height:54px;object-fit:contain;margin:-27px 0 0 -27px`;document.body.append(f);
+  const F=[];for(let j=0;j<=14;j++){const u=j/14,x=x0+(x1-x0)*u,y=y0+(y1-y0)*u-Math.sin(u*Math.PI)*95;F.push({transform:`translate(${x}px,${y}px) scale(${u<.15?.4+u*4.2:1.03-.36*u}) rotate(${u*(360+n*70)}deg)`})}
+  f.animate(F,{duration:ruhig?1:520,easing:'cubic-bezier(.35,.1,.7,.9)'}).onfinish=()=>{f.remove();i.style.visibility='';zahl.textContent=z.querySelectorAll('img:not(:first-child)').length;if(ruhig)return;zahl.animate([{transform:'scale(1)'},{transform:'scale(1.5)'},{transform:'scale(1)'}],{duration:330,easing:FEDER});z.animate([{transform:'scale(1)'},{transform:'scale(1.07,.92)'},{transform:'scale(1)'}],{duration:330,easing:'ease-out'})};
+}
+function sende(b){
+  const s=b.parentElement;if(s._l)return;s._l=1;const bk=$('.bk',s),f=$('.bk s',s),ok=$('.ok',s),c=$('svg',ok),h=$('path',ok),o={fill:'both'},A=[];const an=(e,k,d,de,ez='ease')=>{const a=e.animate(k,{...o,duration:d,delay:de,easing:ez});A.push(a);return a};
+  an(b,[{transform:'none',opacity:1},{transform:'scale(1,.2)',opacity:1,offset:.85},{transform:'scale(1,.2)',opacity:0}],240,110,'cubic-bezier(.5,0,.7,.5)');an(bk,[{opacity:0},{opacity:1}],60,300);an(f,[{transform:'translateX(-100%)'},{transform:'translateX(-55%)',offset:.4},{transform:'none'}],1000,360,'cubic-bezier(.4,0,.3,1)');
+  an(bk,[{clipPath:'inset(0 0% round 9px)',opacity:1},{clipPath:'inset(0 46% round 9px)',opacity:0}],240,1380,'ease-in').persist?.();
+  an(ok,[{opacity:0},{opacity:1}],80,1580);an(c,[{transform:'scale(.2)'},{transform:'scale(1)'}],420,1560,FEDER);an(h,[{strokeDashoffset:1},{strokeDashoffset:0}],280,1720,'ease-out');
+  setTimeout(()=>{A.forEach(a=>a.cancel());b.animate([{transform:'scale(.9)',opacity:0},{transform:'none',opacity:1}],{duration:350,easing:FEDER});s._l=0},3600);
+}
+addEventListener('pointerdown',e=>{const b=e.target.closest?.('.kn');if(!b)return;b.classList.add('dr');const t0=performance.now(),los=()=>{setTimeout(()=>b.classList.remove('dr'),Math.max(0,130-performance.now()+t0));removeEventListener('pointerup',los);removeEventListener('pointercancel',los)};addEventListener('pointerup',los);addEventListener('pointercancel',los)});
+const voll=$('#voll');function gross(n){voll.className='an';$('#vs').innerHTML=buehne(wk);const st=$('.st',voll);st._fertig=()=>voll.classList.add('fertig');voll._n=n;document.body.style.overflow='hidden';spiel(st,n,0);$('#zuv').focus({preventScroll:true})}
+const zu=()=>{voll.className='';$('#vs').innerHTML='';document.body.style.overflow=''};
+function misch(){$('#ws').innerHTML=SP.map((x,i)=>`<button data-ws="${i}" aria-pressed="${i===ws}" aria-label="Splash ${i+1}: ${x[0]}">${i+1}</button>`).join('');$('#wk').innerHTML=KN.map((x,i)=>`<button data-wk="${i}" aria-pressed="${i===wk}" aria-label="Knopf ${i+1}: ${x[0]}">${i+1}</button>`).join('');$('#misch').innerHTML=buehne(wk)+`<div class="zw"><button class="link" data-voll="m">Im Vollbild ansehen</button></div>`+muster(wk);const s=$('#misch .st');s.dataset.n=ws;schau.observe(s)}
+$('#sp').innerHTML=SP.map((x,i)=>`<article class="kt"><h3><b>${i+1}</b>${x[0]}</h3><p>${x[1]}</p>${buehne(0).replace('class="st"',`class="st" data-n="${i}"`)}<div class="zw"><button class="link" data-noch="${i}">Nochmal</button><button class="link" data-voll="${i}">Im Vollbild</button></div></article>`).join('');
+$('#kn').innerHTML=KN.map((x,i)=>`<article class="kt"><h3><b>${i+1}</b>${x[0]}</h3><p>${x[1]}</p>${muster(i)}</article>`).join('');misch();document.querySelectorAll('#sp .st').forEach(s=>schau.observe(s));
+addEventListener('click',e=>{const b=e.target.closest('button'),st=e.target.closest('.st'),d=b?.dataset||{};
+  if(d.z)return flieg(b);if('send' in d)return sende(b);if(d.noch)return spiel($(`#sp [data-n="${d.noch}"]`),+d.noch,0);if(d.voll)return gross(d.voll==='m'?ws:+d.voll);
+  if(d.ws||d.wk){if(d.ws)ws=+d.ws;else wk=+d.wk;const f=d.ws?`[data-ws="${ws}"]`:`[data-wk="${wk}"]`;misch();$(f).focus({preventScroll:true});return}
+  if(b?.id==='zuv')return zu();if(b?.id==='nochv'){voll.classList.remove('fertig');return spiel($('.st',voll),voll._n,0)}if(st&&!st.closest('#voll')&&!b)spiel(st,+st.dataset.n,0)});
+addEventListener('keydown',e=>{if(e.key==='Escape')zu()});window.hofSpiel=spiel;
+}</script></body></html>
