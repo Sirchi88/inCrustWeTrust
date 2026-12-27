@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hof-Pizza Start-Sounds</title>
+<meta name="claude:search" content="Sechs kurze Klang-Entwürfe für den Start der Hof-Pizza-Bestellseite. Oben läuft die rote Startanimation mit Logo, Schriftzug und Pizza, darunter sechs große Tasten. Antippen spielt den Sound passend zur Animation ab, zum Vergleichen und Aussuchen.">
+<style>/*DATEN*/
+*{box-sizing:border-box;min-width:0}html{-webkit-text-size-adjust:100%}
+body{margin:0;min-height:100svh;display:grid;grid-template-rows:minmax(230px,1fr) auto;background:#eedfc2;color:#2a1a12;font:16px/1.35 Archivo,system-ui,sans-serif;overflow-x:clip}
+#st{position:relative;overflow:hidden;background:#c62a18;color:#fff3df;isolation:isolate}#st>*{position:absolute;left:50%;top:50%}
+.lg{width:170px;height:184px;margin:-92px 0 0 -85px;background:currentColor;-webkit-mask:var(--logo) center/contain no-repeat;mask:var(--logo) center/contain no-repeat}
+#w{left:0;right:0;margin-top:-.55em;text-align:center;font:400 min(11vw,64px)/1.1 Anton,Impact,sans-serif;text-transform:uppercase;white-space:nowrap;clip-path:inset(-10% 50%)}
+#pz{width:230px;height:230px;margin:-115px 0 0 -115px;transform:scale(0)}
+main{padding:16px 14px 18px;width:100%;max-width:760px;margin:auto}h1{font:400 28px/1.1 Anton,Impact,sans-serif;text-transform:uppercase;margin:0}main>p{margin:4px 0 12px}main>p:last-child{margin:14px 0 0;font-size:15px}
+#l{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}@media(min-width:620px){#l{grid-template-columns:repeat(3,minmax(0,1fr))}}
+button{position:relative;overflow:hidden;display:grid;grid-template-columns:auto 1fr;gap:0 10px;align-items:center;text-align:left;min-height:84px;padding:10px 14px;border:0;border-radius:22px;background:#fffaf0;color:inherit;font:inherit;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;transition:scale .15s}
+button:active{scale:.97}button:focus-visible{outline:3px solid #2b6cff;outline-offset:3px}button>b{font:400 42px/1 Anton,Impact,sans-serif;color:#c62a18}button strong{display:block;font-size:17px;line-height:1.2}button small{display:block;font-size:14px;line-height:1.3;margin-top:2px}
+button::before{content:"";position:absolute;inset:0;background:#c62a18;transform:scaleX(0);transform-origin:left}button>*{position:relative}button.an::before{animation:lauf 3.2s linear}@keyframes lauf{to{transform:none}}button.an{outline:3px solid #c62a18}button.an>b,button.an{color:#fff}button.an{background:#8f1c0e}
+</style></head><body>
+<div id="st" role="img" aria-label="Startanimation: Logo, dann In Crust We Trust, dann die Pizza"><div class="lg" id="lo"></div><div id="w">In Crust We Trust</div><img id="pz" alt="" src="/*PIZZA*/"></div>
+<main><h1>Wie klingt dein Start?</h1><p>Antippen und oben mitschauen. Handy laut stellen.</p><div id="l"></div><p id="m" role="status">Am besten einmal mit Handy-Lautsprecher und einmal mit Kopfhörern hören.</p></main>
+<script>{
+const K=/*KLANG*/;
+const T=[['Swish','Zwei schnelle Luftzüge, dann ein feines Pling'],['Pizzamesser','Klinge zischt vorbei und klingt nach'],['Flamme','Feuer faucht auf, Glut knistert'],['Ta-dumm','Zwei tiefe Schläge wie im Kino'],['Teigklatscher','Teig klatscht, wirbelt, landet'],['Mandoline','Kleiner Italiener mit Schlussakkord']];
+const $=i=>document.getElementById(i),ruhig=matchMedia('(prefers-reduced-motion:reduce)').matches;let ac,quelle,puffer=[],A=[],lauf=0,uhr;
+$('l').innerHTML=T.map(([n,t],i)=>`<button id="s${i+1}" data-i="${i}"><b>${i+1}</b><span><strong>${n}</strong><small>${t}</small></span></button>`).join('');
+const an=(id,f,o)=>A.push($(id).animate(f,{fill:'both',...o}));
+// Gleicher Ablauf wie auf der echten Seite
+function film(){A.forEach(a=>a.cancel());A=[];if(ruhig)return;const h=$('st').clientHeight,HOCH='cubic-bezier(.12,.62,.3,1)',F='cubic-bezier(.3,1.6,.5,1)',u=Math.min(h*.26,190);
+ an('lo',[{transform:'none',opacity:1},{transform:'none',opacity:1,offset:.8,easing:'ease-in'},{transform:'scale(.18)',opacity:0}],{duration:1200});
+ an('w',[{clipPath:'inset(-10% 50%)'},{clipPath:'inset(-10% 0%)'}],{duration:330,delay:1160,easing:HOCH});
+ A.push($('w').animate([{clipPath:'inset(-10% 0%)'},{clipPath:'inset(-10% 50%)'}],{duration:300,delay:2240,easing:'cubic-bezier(.6,0,.9,.4)',fill:'forwards'}));
+ const z=(ms,t,easing='linear')=>({offset:ms/1330,transform:t,easing});
+ an('pz',[z(0,'scale(0) rotate(-180deg)',F),z(260,'scale(.2)','cubic-bezier(.45,0,.85,.55)'),z(560,`translateY(${u}px) scale(.2) rotate(60deg)`,'ease-out'),z(635,`translateY(${u+6}px) scale(.27,.13) rotate(60deg)`,HOCH),z(1080,'scale(1.07) rotate(322deg)','ease-in-out'),z(1330,'scale(1) rotate(360deg)')],{duration:1330,delay:2460});}
+const zu=()=>{document.querySelectorAll('.an').forEach(b=>b.classList.remove('an'))};
+$('l').onclick=async e=>{const b=e.target.closest('button');if(!b)return;const i=+b.dataset.i,ich=++lauf;clearTimeout(uhr);try{quelle?.stop()}catch{}zu();
+ try{try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch{}ac??=new (self.AudioContext||self.webkitAudioContext)();if(ac.state!=='running')await ac.resume();
+  puffer[i]??=await new Promise((ok,nein)=>ac.decodeAudioData(Uint8Array.from(atob(K[i]),c=>c.charCodeAt(0)).buffer,ok,nein));if(ich!==lauf)return;
+  quelle=ac.createBufferSource();quelle.buffer=puffer[i];quelle.connect(ac.destination);quelle.start();$('m').textContent='Nichts zu hören? Stummschalter an der Seite prüfen und lauter stellen.'}catch(f){$('m').textContent='Der Ton lässt sich hier nicht abspielen: '+f.message}
+ b.classList.add('an');film();uhr=setTimeout(()=>{zu();uhr=setTimeout(()=>{A.forEach(a=>a.cancel());A=[]},1700)},3200)};
+}</script></body></html>
