@@ -12,6 +12,7 @@ const ganz = (...a) => Math.round(zahl(...a));
 const muster = (v, re, was) => typeof v === 'string' && re.test(v) ? v : nein(`${was} stimmt nicht.`);
 const tag = (v, was) => { muster(v, /^\d{4}-\d\d-\d\d$/, was); const d = new Date(v + 'T00:00:00Z'); return isNaN(d) || d.toISOString().slice(0, 10) !== v ? nein(`${was} stimmt nicht.`) : v; };
 const zeit = (v, was) => muster(v, /^([01]\d|2[0-3]):[0-5]\d$/, was);
+const weg = a => ({ strasse: text(a?.strasse, 60, 'Die Straße'), ort: text(a?.ort, 60, 'Der Ort'), hinweis: text(a?.hinweis, 90, 'Der Hinweis'), punkte: (Array.isArray(a?.punkte) ? a.punkte : []).slice(0, 4).map(p => ({ t: text(p?.t, 34, 'Ein Punkt der Anfahrt'), s: muster(p?.s, /^[a-z]{1,12}$/, 'Das Symbol') })).filter(p => p.t) });
 const kennung = () => Array.from(crypto.getRandomValues(new Uint8Array(18)), b => b.toString(16).padStart(2, '0')).join('');
 const gleich = (a, b) => { a = String(a); b = String(b); let d = a.length ^ b.length; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i % (b.length || 1)); return d === 0; };
 const normal = n => n.toLowerCase().replace(/\s+/g, ' ').trim();
@@ -128,7 +129,7 @@ export class Hof {
     if (was === 'einstellungen') {
       const e = await this.einst(), g = k.gruppen || e.gruppen;
       const neu = { ...e, design: ganz(k.design ?? e.design, 1, 6, 'Design'), preis: ganz(k.preis ?? e.preis, 0, 10000, 'Preis'), maxZutaten: ganz(k.maxZutaten ?? e.maxZutaten, 1, 8, 'Zutaten pro Pizza'), maxPizzen: ganz(k.maxPizzen ?? e.maxPizzen, 1, 6, 'Pizzen pro Bestellung'),
-        ueberTitel: text(k.ueberTitel ?? e.ueberTitel, 80, 'Die Überschrift'), ueberText: text(k.ueberText ?? e.ueberText, 1200, 'Der Text'), zahlung: text(k.zahlung ?? e.zahlung, 120, 'Der Zahlungshinweis'),
+        ueberTitel: text(k.ueberTitel ?? e.ueberTitel, 80, 'Die Überschrift'), ueberText: text(k.ueberText ?? e.ueberText, 1200, 'Der Text'), anfahrt: weg(k.anfahrt ?? e.anfahrt), zahlung: text(k.zahlung ?? e.zahlung, 120, 'Der Zahlungshinweis'),
         gruppen: Object.fromEntries(['muss', 'fundament', 'haupt', 'zugabe'].map(i => [i, text(g[i], 24, 'Der Gruppenname') || EINSTELLUNGEN.gruppen[i]])) };
       await this.a.put('einstellungen', neu);
     } else if (was === 'zutat' || was === 'getraenk') {

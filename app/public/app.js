@@ -1,5 +1,6 @@
 // Bestellablauf für Gäste
 import { male, esc, bildUrl, calm, neuePizza, drauf, runter, stueck, pizzaHtml, flaeche, maleAlle, pfeile, kreisel, lade, datei, flasche, abfuellen } from './pizza.js';
+import { anfahrt } from './karte.js';
 import { backen } from './ofen.js';
 import { admin, adminSitzung } from './admin.js';
 
@@ -34,7 +35,7 @@ const ansicht = {
       <div class="big" aria-hidden="true">Pizza</div><div class="rad" id="rad" role="img" aria-label="So können die Pizzen aussehen">${['salami', 'schinken', 'mozzarella', 'diavolo'].map(p => `<span><img alt="" src="${datei(`img/p-${p}.webp`)}" draggable="false"></span>`).join('')}</div><img class="deko" alt="" src="${datei('img/basilikum0.webp')}">
       <div class="foot">${haupt}</div><div class="klein">${offen && da ? '<button class="link" id="los">Weitere Bestellung</button>' : ''}${t && !da ? '<button class="link" data-zu="finden">Ich habe schon bestellt</button>' : ''}</div></section>
       <section class="band"><div class="innen"><h2>${esc(D.einst.ueberTitel)}</h2><p class="abs">${esc(D.einst.ueberText)}</p><span class="sig">Dani</span></div></section>
-      ${D.wand?.length ? `<section class="wand"><h2>Wall of Pizza</h2><p>Das landet an diesem Abend alles im Ofen.</p><div>${wand().map(p => flaeche(p.z, p.s + p.i)).join('')}</div></section>` : ''}<section class="gewinn"><button class="cta" id="gewinn">Gewinnspiel: Pizza for free</button></section>`;
+      ${D.wand?.length ? `<section class="wand"><h2>Wall of Pizza</h2><p>Das landet an diesem Abend alles im Ofen.</p><div>${wand().map(p => flaeche(p.z, p.s + p.i)).join('')}</div></section>` : ''}${anfahrt(D.einst.anfahrt)}<section class="gewinn"><button class="cta" id="gewinn">Gewinnspiel: Pizza for free</button></section>`;
   },
   belegen() {
     const p = B.pizzen[akt], gr = D.einst.gruppen, muss = D.zutaten.filter(z => z.gruppe === 'muss');
@@ -46,20 +47,20 @@ const ansicht = {
     const max = Math.min(D.einst.maxPizzen, B.token ? D.einst.maxPizzen : D.termin.max), ja = B.durst;
     return `<section class="seite">${kopf('Deine Bestellung', 'start')}<div class="block">${B.pizzen.map((p, i) => `<div class="pi"><button class="lupe" aria-label="Pizza ${i + 1} groß ansehen">${flaeche(p.ids, p.saat)}</button><div><h2>Pizza ${i + 1}</h2><p class="hand">${esc(namen(p))}</p><button class="link" data-aendern="${i}">Ändern</button><button class="link" data-weg-p="${i}">Entfernen</button></div><b>${euro(preis(p))}</b></div>`).join('')}
       ${B.pizzen.length < max ? '<button class="still" id="noch" style="margin-top:16px;min-height:56px;font-size:17px">Noch eine Pizza dazu</button>' : ''}</div>
-      ${D.getraenke.length ? `<section class="drink"><div class="block"><h2>Was zu trinken?</h2><div class="wahl"><button data-durst="0" aria-pressed="${ja === false}">Nein danke</button><button data-durst="1" aria-pressed="${ja === true}">Ja, her damit</button></div></div></section>${ja ? `<section class="ks"><div class="buehne"><div class="wort" aria-hidden="true"></div>${D.getraenke.map(g => `<div class="flp"><span>${flBild(g, 312)}</span></div>`).join('')}${D.getraenke.length > 1 ? `<button data-dr="-1" aria-label="Vorheriges Getränk">${pfeilZ}</button><button data-dr="1" aria-label="Nächstes Getränk">${pfeilZ}</button>` : ''}</div><h3 aria-live="polite"></h3><p class="hand"></p><div class="kauf"><span class="pr"></span><div class="pm"><button data-pm="-1" aria-label="Eins weniger">−</button><output aria-live="polite"></output><button data-pm="1" aria-label="Eins mehr">+</button></div></div><div class="tr">${D.getraenke.map((g, k) => `<button data-tr="${k}" aria-label="${esc(g.name)}">${flBild(g, 58)}<u></u></button>`).join('')}</div></section>` : ''}` : ''}
+      ${D.getraenke.length ? `<section class="drink"><div class="block"><h2>Was zu trinken?</h2><div class="wahl"><button data-durst="0" aria-pressed="${ja === false}">Nein danke</button><button data-durst="1" aria-pressed="${ja === true}">Ja, her damit</button></div></div></section>${ja ? `<section class="ks"><div class="buehne"><div class="wort" aria-hidden="true"></div>${D.getraenke.map(g => `<div class="flp"><span>${flBild(g, 312)}</span></div>`).join('')}${D.getraenke.length > 1 ? `<button data-dr="-1" aria-label="Vorheriges Getränk">${pfeilZ}</button><button data-dr="1" aria-label="Nächstes Getränk">${pfeilZ}</button>` : ''}</div><h3 aria-live="polite"></h3><p class="hand"></p><div class="kauf"><span class="pr"></span><div class="pm"><button data-pm="-1" aria-label="Eins weniger">−</button><output class="nurlesen" aria-live="polite"></output><button data-pm="1" aria-label="Eins mehr">+</button></div></div><div class="tr">${D.getraenke.map((g, k) => `<div><button data-tr="${k}" aria-label="${esc(g.name)}">${flBild(g, 58)}<u></u></button><button class="loe" data-loe="${esc(g.id)}" aria-label="${esc(g.name)} löschen">löschen</button></div>`).join('')}</div></section>` : ''}` : ''}
       <div class="unten"><button class="cta" id="zurzeit"><span class="l">Weiter zur Abholzeit</span><span class="p" id="su">${euro(summe())}</span></button></div></section>`;
   },
   abholen() {
     const n = B.pizzen.length, t = D.termin;
     return `<section class="seite">${kopf('Wann kommst du?', 'korb')}<form class="block" id="form"><p style="text-align:center">${datum(t.datum)}. Durchgestrichene Zeiten sind schon voll.</p><div class="zeiten" role="group" aria-label="Abholzeit">${t.slots.map(s => `<button type="button" data-slot="${s.zeit}" aria-pressed="${B.slot === s.zeit}" ${s.frei >= n || (B.token && B.alt.slot === s.zeit && s.frei + B.alt.n >= n) ? '' : 'disabled'}>${s.zeit}</button>`).join('')}</div>
-      <label class="feld">Dein Name<input id="name" name="name" autocomplete="given-name" maxlength="40" value="${esc(B.name)}" placeholder="Damit ich weiß, wer klopft"></label>
-      <div class="rech">${B.pizzen.map((p, i) => `<div><span>Pizza ${i + 1}</span><span>${euro(preis(p))}</span></div>`).join('')}${Object.entries(B.getraenke).filter(([i, x]) => x && G(i)).map(([i, x]) => `<div><span>${x} × ${esc(G(i).name)}</span><span>${euro(G(i).preis * x)}</span></div>`).join('')}<div class="su"><span>Zusammen</span><span>${euro(summe())}</span></div><p>${esc(D.einst.zahlung)}</p></div></form>
+      <label class="feld"><span>Dein Name <b class="stern">*</b></span><input id="name" aria-required="true" name="name" autocomplete="given-name" maxlength="40" value="${esc(B.name)}" placeholder="Damit ich weiß, wer verfressen ist"></label>
+      <div class="rech">${B.pizzen.map((p, i) => `<div class="mini"><span class="mb">${flaeche(p.ids, p.saat, 160)}</span><span>Pizza ${i + 1}<small class="hand">${esc(namen(p))}</small></span><span>${euro(preis(p))}</span></div>`).join('')}${Object.entries(B.getraenke).filter(([i, x]) => x && G(i)).map(([i, x]) => `<div class="mini"><span class="mb">${flBild(G(i), 52)}</span><span>${x} × ${esc(G(i).name)}</span><span>${euro(G(i).preis * x)}</span></div>`).join('')}<div class="su"><span>Zusammen</span><span>${euro(summe())}</span></div><p>${esc(D.einst.zahlung)}</p></div></form>
       <div class="unten"><button class="cta" id="ab" form="form">${B.token ? 'Änderung speichern' : 'Ab in den Ofen'}</button></div></section>`;
   },
   code() {
     const o = meine, tot = o.status === 'storniert';
     return `<section class="seite">${kopf(tot ? 'Storniert' : 'Bestellt', 'start')}<div class="code"><div class="tick ${tot ? 'aus' : ''}"><p>Dein Abholcode, ${esc(o.name)}</p><div class="num">${o.code}</div><p><b>${datum(o.datum)}, ${o.slot} Uhr</b></p><div class="zettel">${o.pizzen.map((p, i) => `<div class="pi"><button class="lupe" aria-label="Pizza ${i + 1} groß ansehen">${flaeche(p.z.map(x => x.id), i + 1)}</button><div><b>Pizza ${i + 1}</b><p class="hand">${esc(p.z.map(x => x.name).join(', ') || 'San-Marzano-Tomaten')}</p></div><span>${euro(p.preis)}</span></div>`).join('')}${o.getraenke.map(g => `<div class="pi"><span class="fb">${flBild(G(g.id), 92)}</span><div><b>${g.n} × ${esc(g.name)}</b></div><span>${euro(g.preis * g.n)}</span></div>`).join('')}<div class="rech"><div class="su"><span>Zusammen</span><span>${euro(o.summe)}</span></div></div></div></div>
-      ${tot ? '<p class="shot">Deine Bestellung ist storniert.</p>' : `<p class="shot">Mach jetzt einen Screenshot! Mit deinem Namen und der ${o.code} kommst du jederzeit wieder zu deiner Bestellung.</p><p>${esc(D.einst.zahlung)}</p><button class="cta" id="kal">In den Kalender</button>${o.aenderbar ? '<div class="zwei"><button class="still" id="umbau">Ändern</button><button class="still" id="storno">Stornieren</button></div>' : '<p>Ändern oder stornieren geht nicht mehr. Sag Dani direkt Bescheid.</p>'}`}</div></section>`;
+      ${tot ? '<p class="shot">Deine Bestellung ist storniert.</p>' : `<p class="shot">Mach jetzt einen Screenshot! Mit deinem Namen und der ${o.code} kommst du jederzeit wieder zu deiner Bestellung.</p><p>${esc(D.einst.zahlung)}</p><button class="cta" id="kal">In den Kalender</button>${anfahrt(D.einst.anfahrt, true)}${o.aenderbar ? '<div class="zwei"><button class="still" id="umbau">Ändern</button><button class="still" id="storno">Stornieren</button></div>' : '<p>Ändern oder stornieren geht nicht mehr. Sag Dani direkt Bescheid.</p>'}`}</div></section>`;
   },
   finden() { return `<section class="seite">${kopf('Deine Bestellung', 'start')}<form class="block" id="such"><p>Gib deinen Namen und deinen Abholcode ein.</p><label class="feld">Name<input id="sname" autocomplete="given-name" maxlength="40" value="${esc(merke.lies('name', ''))}"></label><label class="feld">Abholcode<input id="scode" inputmode="numeric" maxlength="2" placeholder="Zwei Zahlen"></label><button class="cta" style="margin-top:22px">Bestellung zeigen</button></form></section>`; },
 };
@@ -70,7 +71,7 @@ const stand = t => { const n = B.pizzen[akt].ids.length; $('#hint').textContent 
 const mitMuss = ids => [...new Set([...D.zutaten.filter(z => z.muss).map(z => z.id), ...ids])].filter(Z).slice(0, D.einst.maxZutaten);
 const frischePizza = (ids = []) => neuePizza(mitMuss(ids), D.zutaten, saat());
 const letzte = () => merke.lies('letzte', []).map(p => p.filter(Z)).filter(p => p.some(i => !Z(i).muss));
-const flBild = (g, h) => g?.bild ? `<img class="flb" alt="" data-fl="${esc(g.id)}" src="${flasche(g)}" style="height:${h * (GROESSE[g.bild] || 1)}px" draggable="false">` : '';
+const flBild = (g, h) => g?.bild ? `<img class="flb" alt="" data-fl="${esc(g.id)}" src="${flasche(g)}" style="--s:${GROESSE[g.bild] || 1};height:${h * (GROESSE[g.bild] || 1)}px" draggable="false">` : '';
 const GROESSE = { energy: .86, spezi2: .97 }; // Diese Flaschen sind in echt kleiner
 // Ungerade Anzahl: eine Pizza des Hauses füllt die letzte Lücke
 const wand = () => D.wand.length % 2 ? [...D.wand, { z: ['kaese', 'salami', 'basilikum'].filter(Z), s: 77, i: 0 }] : D.wand;
@@ -93,7 +94,7 @@ export async function heim() { await neuLaden(); await holeMeine(); zeige('start
 // Flaschen für die Ofen-Szene: erst jede Sorte einmal, dann weitere, höchstens fünf
 const reihe = () => { const l = Object.entries(B.getraenke).filter(([i, n]) => n && G(i)?.bild), r = []; for (let k = 0; k < 12; k++) for (const [i, n] of l) if (n > k) r.push(flasche(G(i))); return r.slice(0, 5); };
 async function absenden(e) {
-  e.preventDefault(); if (arbeitet) return; B.name = $('#name').value.trim(); if (!B.slot) return melde('Such dir noch eine Abholzeit aus.'); if (B.name.length < 2) { $('#name').focus(); return melde('Wie heißt du?'); }
+  e.preventDefault(); if (arbeitet) return; B.name = $('#name').value.trim(); if (!B.slot) return melde('Such dir noch eine Abholzeit aus.'); if (B.name.length < 2) { $('#name').classList.add('fehlt'); $('#name').focus(); return melde('Ohne Namen keine Pizza. Wer ist hier verfressen?'); }
   arbeitet = true; $('#ab').disabled = true; const neu = !B.token;
   try {
     const p0 = B.pizzen[0], flaschen = B.durst ? reihe() : [], o = await api('bestellen', { termin: D.termin.id, token: B.token || undefined, name: B.name, slot: B.slot, pizzen: B.pizzen.map(p => p.ids), getraenke: B.durst ? B.getraenke : {} });
@@ -109,9 +110,10 @@ let trink = 0;
 function theke(el) {
   if (!el) return; const l = D.getraenke, n = l.length; trink = Math.min(trink, n - 1); const q = s => el.querySelector(s), fl = [...el.querySelectorAll('.flp')], b = q('.buehne'); let zug = null;
   const lage = (v = 0) => fl.forEach((e, i) => { let o = i - trink - v; if (n > 2) { o = ((o % n) + n) % n; if (o > n / 2) o -= n; } const a = Math.min(1, Math.abs(o)); e.style.transform = `translateX(${o * Math.min(b.clientWidth * .39, 230)}px) scale(${1 - a * .44}) rotate(${o * 5}deg)`; e.style.opacity = Math.abs(o) > 1.6 ? 0 : 1 - a * .45; e.style.zIndex = 5 - Math.round(Math.abs(o)); });
-  el.zeig = () => { const g = l[trink], k = g.kurz || g.name; el.style.background = g.farbe || '#b3231a'; const w = q('.wort'); if (w.textContent !== k) { w.textContent = k; w.style.fontSize = Math.min(170, b.clientWidth * 2.1 / k.length) + 'px'; } q('h3').textContent = g.name; q('.hand').textContent = g.spruch || ''; q('.pr').textContent = euro(g.preis); const z = B.getraenke[g.id] || 0; q('output').textContent = z; q('[data-pm="-1"]').disabled = !z;
-    el.querySelectorAll('[data-tr]').forEach((e, i) => { const m = B.getraenke[l[i].id] || 0; e.setAttribute('aria-pressed', i === trink); e.querySelector('u').textContent = m || ''; }); lage(); };
-  el.geh = i => { trink = (i + n) % n; el.zeig(); const t = el.querySelectorAll('[data-tr]')[trink], r = q('.tr'); r.scrollTo({ left: t.offsetLeft - r.clientWidth / 2 + t.offsetWidth / 2, behavior: calm ? 'auto' : 'smooth' }); };
+  const gross = () => el.style.setProperty('--fh', Math.max(190, Math.min(620, b.clientHeight - 52)) + 'px');
+  el.zeig = () => { gross(); const g = l[trink], k = g.kurz || g.name; el.style.background = g.farbe || '#b3231a'; const w = q('.wort'); if (w.textContent !== k) { w.textContent = k; w.style.fontSize = Math.min(170, b.clientWidth * 2.1 / k.length) + 'px'; } q('h3').textContent = g.name; q('.hand').textContent = g.spruch || ''; q('.pr').textContent = euro(g.preis); const z = B.getraenke[g.id] || 0; q('output').textContent = z; q('[data-pm="-1"]').hidden = !z;
+    el.querySelectorAll('[data-tr]').forEach((e, i) => { const m = B.getraenke[l[i].id] || 0; e.setAttribute('aria-pressed', i === trink); e.querySelector('u').textContent = m || ''; e.nextElementSibling.hidden = !m; }); lage(); };
+  el.geh = i => { trink = (i + n) % n; el.zeig(); const t = el.querySelectorAll('.tr > div')[trink], r = q('.tr'); r.scrollTo({ left: t.offsetLeft - r.clientWidth / 2 + t.offsetWidth / 2, behavior: calm ? 'auto' : 'smooth' }); };
   b.onpointerdown = e => { if (e.target.closest('button')) return; zug = { x: e.clientX, d: 0 }; try { b.setPointerCapture(e.pointerId); } catch { } b.classList.add('zug'); };
   b.onpointermove = e => { if (zug) { zug.d = e.clientX - zug.x; lage(-zug.d / Math.min(b.clientWidth * .39, 230)); } };
   b.onpointerup = b.onpointercancel = () => { if (!zug) return; const d = zug.d; zug = null; b.classList.remove('zug'); Math.abs(d) > 34 ? el.geh(trink + (d < 0 ? 1 : -1)) : lage(); };
@@ -120,7 +122,7 @@ function theke(el) {
 /* Pizza kurz groß zeigen */
 function lupe(c) {
   const r = c.getBoundingClientRect(), d = document.createElement('div'), g = Math.min(innerWidth * .94, innerHeight * .8, 640), n = Object.assign(document.createElement('canvas'), { width: 1000, height: 1000 }), aus = () => { if (d.weg) return; d.weg = 1; clearTimeout(t); d.classList.remove('an'); n.style.transform = klein; setTimeout(() => d.remove(), calm ? 0 : 380); };
-  const klein = `translate(${r.left + r.width / 2 - innerWidth / 2}px,${r.top + r.height / 2 - innerHeight / 2}px) scale(${r.width / g}) rotate(-40deg)`; d.className = 'gross-pizza'; n.style.cssText = `width:${g}px;height:${g}px;transform:${klein}`; d.append(n); document.body.append(d); d.onclick = aus; const t = setTimeout(aus, 2600);
+  const klein = `translate(${r.left + r.width / 2 - innerWidth / 2}px,${r.top + r.height / 2 - innerHeight / 2}px) scale(${r.width / g}) rotate(-40deg)`; d.className = 'gross-pizza'; n.style.cssText = `width:${g}px;height:${g}px;transform:${klein}`; d.append(n); document.body.append(d); d.onclick = aus; const t = setTimeout(aus, 1500 + (calm ? 0 : 300));
   male(n, neuePizza(JSON.parse(c.dataset.ids), D.zutaten, +c.dataset.saat), D.zutaten).then(() => requestAnimationFrame(() => requestAnimationFrame(() => { if (!d.weg) { d.classList.add('an'); n.style.transform = 'none'; } })));
 }
 
@@ -144,6 +146,8 @@ function pin() {
   d.querySelector('form').onsubmit = async e => { e.preventDefault(); const i = d.querySelector('input'); try { const r = await api('admin/login', { pin: i.value }); merke.schreib('sitzung', r.sitzung); d.close(); clearInterval(uhrT); admin(app); } catch (f) { d.querySelector('.f').textContent = f.message; i.value = ''; i.focus(); } }; d.showModal();
 }
 
+app.addEventListener('input', e => { if (e.target.id === 'name') e.target.classList.remove('fehlt'); });
+app.addEventListener('click', e => { if (window.hofApi && e.target.closest('[data-route]') && D.einst.anfahrt?.strasse === 'Musterweg 1') { e.preventDefault(); melde('Das ist nur die Beispieladresse. Deine trägst du im Admin unter „Mehr“ ein.'); } });
 document.addEventListener('submit', async e => { if (e.target.id === 'form') absenden(e); if (e.target.id === 'such') { e.preventDefault(); try { meine = await api('finden', { name: $('#sname').value, code: $('#scode').value }); merke.schreib('token', meine.token); merke.schreib('name', meine.name); zeige('code'); } catch (f) { melde(f.message); } } });
 app.addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b || b.disabled || app.dataset.admin) return; const d = b.dataset;
@@ -159,6 +163,7 @@ app.addEventListener('click', async e => {
   if (d.wegP) { B.pizzen.splice(+d.wegP, 1); if (B.pizzen.length) return zeige('korb', false); return zeige('start'); }
   if (d.durst) { B.durst = d.durst === '1'; if (!B.durst) B.getraenke = {}; const y = scrollY; zeige('korb', false); scrollTo(0, y); if (B.durst) app.querySelector('.ks').scrollIntoView({ behavior: calm ? 'auto' : 'smooth' }); return; }
   if (d.tr) return $('.ks').geh(+d.tr); if (d.dr) return $('.ks').geh(trink + +d.dr);
+  if (d.loe) { delete B.getraenke[d.loe]; $('.ks').zeig(); $('#su').textContent = euro(summe()); return; }
   if (d.pm) { const id = D.getraenke[trink].id, n = Math.min(12, Math.max(0, (B.getraenke[id] || 0) + +d.pm)); n ? B.getraenke[id] = n : delete B.getraenke[id]; $('.ks').zeig(); $('#su').textContent = euro(summe()); return; }
   if (b.id === 'zurzeit') { if (D.getraenke.length && B.durst === null) { app.querySelector('.drink').scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'center' }); return melde('Kurz noch: Was zu trinken?'); } return zeige('abholen'); }
   if (d.slot) { B.slot = d.slot; app.querySelectorAll('[data-slot]').forEach(x => x.setAttribute('aria-pressed', x === b)); return; }
