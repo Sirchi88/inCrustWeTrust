@@ -1,0 +1,126 @@
+// Bestellablauf für Gäste
+import { esc, bildUrl, calm, neuePizza, drauf, runter, stueck, pizzaHtml, flaeche, maleAlle, pfeile, kreisel, lade } from './pizza.js';
+import { backen } from './ofen.js';
+import { admin, adminSitzung } from './admin.js';
+
+const $ = s => document.querySelector(s), app = $('#app');
+export const euro = c => (c / 100).toLocaleString('de-DE', { style: 'currency', currency: 'EUR' });
+export const datum = (d, kurz) => new Date(d + 'T12:00:00Z').toLocaleDateString('de-DE', { weekday: kurz ? 'short' : 'long', day: 'numeric', month: kurz ? 'numeric' : 'long', timeZone: 'UTC' });
+export async function api(pfad, daten = {}) {
+  if (window.hofApi) return window.hofApi(pfad, daten, adminSitzung());
+  let r, d; try { r = await fetch('/api/' + pfad, { method: 'POST', headers: { 'content-type': 'application/json', ...(adminSitzung() ? { 'x-sitzung': adminSitzung() } : {}) }, body: JSON.stringify(daten) }); d = await r.json(); } catch { throw Object.assign(Error('Keine Verbindung. Probier es gleich noch mal.'), { status: 0 }); }
+  if (!r.ok) throw Object.assign(Error(d.fehler || 'Das hat nicht geklappt.'), { status: r.status }); return d;
+}
+let mt; export const melde = t => { const m = $('#meldung'); m.textContent = t; m.classList.add('an'); clearTimeout(mt); mt = setTimeout(() => m.classList.remove('an'), 3600); };
+export const merke = { lies(k, s) { try { return JSON.parse(localStorage.getItem('hof-' + k)) ?? s; } catch { return s; } }, schreib(k, v) { try { v === null ? localStorage.removeItem('hof-' + k) : localStorage.setItem('hof-' + k, JSON.stringify(v)); } catch { } } };
+
+let D, seite = 'start', B, akt = 0, meine = null, uhrT, arbeitet = false, versatz = 0;
+const leer = () => ({ pizzen: [], getraenke: {}, durst: null, slot: null, name: merke.lies('name', ''), token: null });
+const Z = id => D.zutaten.find(z => z.id === id), G = id => D.getraenke.find(g => g.id === id);
+const preis = p => D.einst.preis + p.ids.reduce((s, i) => s + (Z(i)?.preis || 0), 0);
+const summe = () => B.pizzen.reduce((s, p) => s + preis(p), 0) + Object.entries(B.getraenke).reduce((s, [i, n]) => s + (G(i)?.preis || 0) * n, 0);
+const namen = p => ['San-Marzano-Soße', ...D.zutaten.filter(z => p.ids.includes(z.id)).map(z => z.name)].slice(p.ids.length ? 1 : 0).join(', ');
+const logo = '<span class="logo" role="img" aria-label="In Crust We Trust, Hof-Pizza by Dani"></span>';
+const pfeilZ = '<svg viewBox="0 0 26 26" aria-hidden="true"><path d="M16 5l-8 8 8 8" fill="none" stroke="currentColor" stroke-width="3"/></svg>';
+const kopf = (t, z) => `<header class="kopf"><button data-zu="${z}" aria-label="Zurück">${pfeilZ}</button><h1>${t}</h1><i></i></header>`;
+export const design = n => { document.body.className = 'd' + n; document.querySelector('meta[name=theme-color]')?.setAttribute('content', getComputedStyle(document.body).getPropertyValue('--b2').trim()); };
+
+const ansicht = {
+  start() {
+    const t = D.termin, offen = t && t.offen && t.max > 0, letzte = merke.lies('letzte', []).map(p => p.filter(Z)).filter(p => p.length), da = meine && meine.status !== 'storniert';
+    const haupt = da ? `<button class="cta" data-zu="code">Deine Bestellung: Code ${meine.code}</button>` : offen ? '<button class="cta" id="los">Pizza bauen</button>' : `<button class="cta" disabled>${!t ? 'Bald geht es weiter' : !t.offen ? 'Bestellschluss vorbei' : 'Ausverkauft'}</button>`;
+    return `<section class="hero"><div class="date">${t ? `${esc(t.titel) || 'Nächster Pizza-Abend'}<b>${datum(t.datum)}</b>Abholung ${t.von.replace(':00', '')} bis ${t.bis.replace(':00', '')} Uhr` : 'Der nächste Pizza-Abend<b>steht noch nicht fest</b>Schau bald wieder vorbei'}</div>${t ? '<div class="uhr" id="uhr"></div>' : ''}
+      <div class="big" aria-hidden="true">Pizza</div><div class="rad" id="rad" role="img" aria-label="So können die Pizzen aussehen">${['salami', 'schinken', 'mozzarella', 'diavolo'].map(p => `<span><img alt="" src="img/p-${p}.webp" draggable="false"></span>`).join('')}</div><img class="deko" alt="" src="img/basilikum0.webp">
+      <div class="foot">${logo}<div>${haupt}</div></div><div class="klein">${offen && !da && letzte.length ? '<button class="link" id="nochmal">Letzte Pizza nochmal</button>' : ''}${offen && da ? '<button class="link" id="los">Weitere Bestellung</button>' : ''}${t && !da ? '<button class="link" data-zu="finden">Ich habe schon bestellt</button>' : ''}</div></section>
+      <section class="band"><div class="innen"><h2>${esc(D.einst.ueberTitel)}</h2><p class="abs">${esc(D.einst.ueberText)}</p><span class="sig">Dani</span></div></section>
+      ${D.wand?.length ? `<section class="wand"><h2>Wall of Pizza</h2><p>Das landet an diesem Abend alles im Ofen.</p><div>${D.wand.map(p => flaeche(p.z, p.s + p.i)).join('')}</div></section>` : ''}`;
+  },
+  belegen() {
+    const p = B.pizzen[akt], gr = D.einst.gruppen;
+    return `<section class="seite beleg">${kopf(B.pizzen.length > 1 || B.fertig ? `Pizza Nummer ${akt + 1}` : 'Bau deine Pizza', B.fertig ? 'korb' : 'start')}<div class="fest-oben"><div class="plate" id="plate">${pizzaHtml(p, D.zutaten)}<svg class="arr" aria-hidden="true"></svg></div><p class="hint" id="hint" aria-live="polite"></p></div>
+      <div class="karte">${['fundament', 'haupt', 'zugabe'].map(g => { const l = D.zutaten.filter(z => z.gruppe === g); return l.length ? `<h2>${esc(gr[g])}</h2>${l.map(z => z.fix ? `<div class="z fix"><i class="so"></i><span><b>${esc(z.name)}</b><em>${esc(z.spruch)}</em></span><small>immer dabei</small><u></u></div>` : `<button class="z" data-k="${esc(z.id)}" aria-pressed="${p.ids.includes(z.id)}"><i>${z.bild ? `<img alt="" src="${bildUrl(z.bild)}">` : esc(z.name[0])}</i><span><b>${esc(z.name)}</b><em>${esc(z.spruch)}</em></span>${z.preis ? `<small>+ ${euro(z.preis)}</small>` : ''}<u></u></button>`).join('')}` : ''; }).join('')}</div>
+      <div class="unten"><button class="cta" id="fertig"><span class="l">Pizza steht</span><span class="p" id="pp"></span></button></div></section>`;
+  },
+  korb() {
+    const max = Math.min(D.einst.maxPizzen, B.token ? D.einst.maxPizzen : D.termin.max), ja = B.durst;
+    return `<section class="seite">${kopf('Deine Bestellung', 'start')}<div class="block">${B.pizzen.map((p, i) => `<div class="pi">${flaeche(p.ids, p.saat)}<div><h2>Pizza ${i + 1}</h2><p>${esc(namen(p))}</p><button class="link" data-aendern="${i}">Ändern</button><button class="link" data-weg-p="${i}">Entfernen</button></div><b>${euro(preis(p))}</b></div>`).join('')}
+      ${B.pizzen.length < max ? '<button class="still" id="noch" style="margin-top:16px;min-height:56px;font-size:17px">Noch eine Pizza dazu</button>' : ''}</div>
+      ${D.getraenke.length ? `<section class="drink"><div class="block"><h2>Was zu trinken?</h2><div class="wahl"><button data-durst="0" aria-pressed="${ja === false}">Nein danke</button><button data-durst="1" aria-pressed="${ja === true}">Ja, her damit</button></div>${ja ? `<div class="fl-r">${D.getraenke.map(g => { const n = B.getraenke[g.id] || 0; return `<div class="fla ${n ? 'an' : ''}" data-g="${esc(g.id)}">${g.bild ? `<img alt="" src="${bildUrl(g.bild)}">` : ''}<b>${esc(g.name)}</b><span>${euro(g.preis)}</span><div class="pm"><button data-pm="-1" ${n ? '' : 'disabled'} aria-label="Weniger ${esc(g.name)}">−</button><output>${n}</output><button data-pm="1" aria-label="Mehr ${esc(g.name)}">+</button></div></div>`; }).join('')}</div>` : ''}</div></section>` : ''}
+      <div class="unten"><button class="cta" id="zurzeit"><span class="l">Weiter zur Abholzeit</span><span class="p" id="su">${euro(summe())}</span></button></div></section>`;
+  },
+  abholen() {
+    const n = B.pizzen.length, t = D.termin;
+    return `<section class="seite">${kopf('Wann kommst du?', 'korb')}<form class="block" id="form"><p style="text-align:center">${datum(t.datum)}. Durchgestrichene Zeiten sind schon voll.</p><div class="zeiten" role="group" aria-label="Abholzeit">${t.slots.map(s => `<button type="button" data-slot="${s.zeit}" aria-pressed="${B.slot === s.zeit}" ${s.frei >= n || (B.token && B.alt.slot === s.zeit && s.frei + B.alt.n >= n) ? '' : 'disabled'}>${s.zeit}</button>`).join('')}</div>
+      <label class="feld">Dein Name<input id="name" name="name" autocomplete="given-name" maxlength="40" value="${esc(B.name)}" placeholder="Damit ich weiß, wer klopft"></label>
+      <div class="rech">${B.pizzen.map((p, i) => `<div><span>Pizza ${i + 1}</span><span>${euro(preis(p))}</span></div>`).join('')}${Object.entries(B.getraenke).filter(([i, x]) => x && G(i)).map(([i, x]) => `<div><span>${x} × ${esc(G(i).name)}</span><span>${euro(G(i).preis * x)}</span></div>`).join('')}<div class="su"><span>Zusammen</span><span>${euro(summe())}</span></div><p>${esc(D.einst.zahlung)}</p></div></form>
+      <div class="unten"><button class="cta" id="ab" form="form">${B.token ? 'Änderung speichern' : 'Ab in den Ofen'}</button></div></section>`;
+  },
+  code() {
+    const o = meine, tot = o.status === 'storniert';
+    return `<section class="seite">${kopf(tot ? 'Storniert' : 'Bestellt', 'start')}<div class="code"><div class="tick ${tot ? 'aus' : ''}"><p>Dein Abholcode, ${esc(o.name)}</p><div class="num">${o.code}</div><p><b>${datum(o.datum)}, ${o.slot} Uhr</b></p>${o.pizzen.map((p, i) => `<div class="pi">${flaeche(p.z.map(x => x.id), i + 1)}<div><b>Pizza ${i + 1}</b><p>${esc(p.z.map(x => x.name).join(', ') || 'San-Marzano-Soße')}</p></div><span>${euro(p.preis)}</span></div>`).join('')}<div class="rech">${o.getraenke.map(g => `<div><span>${g.n} × ${esc(g.name)}</span><span>${euro(g.preis * g.n)}</span></div>`).join('')}<div class="su"><span>Zusammen</span><span>${euro(o.summe)}</span></div></div></div>
+      ${tot ? '<p class="shot">Deine Bestellung ist storniert.</p>' : `<p class="shot">Mach jetzt einen Screenshot! Mit deinem Namen und der ${o.code} kommst du jederzeit wieder zu deiner Bestellung.</p><p>${esc(D.einst.zahlung)}</p><button class="cta" id="kal">In den Kalender</button>${o.aenderbar ? '<div class="zwei"><button class="still" id="umbau">Ändern</button><button class="still" id="storno">Stornieren</button></div>' : '<p>Ändern oder stornieren geht nicht mehr. Sag Dani direkt Bescheid.</p>'}`}</div></section>`;
+  },
+  finden() { return `<section class="seite">${kopf('Deine Bestellung', 'start')}<form class="block" id="such"><p>Gib deinen Namen und deinen Abholcode ein.</p><label class="feld">Name<input id="sname" autocomplete="given-name" maxlength="40" value="${esc(merke.lies('name', ''))}"></label><label class="feld">Abholcode<input id="scode" inputmode="numeric" maxlength="2" placeholder="Zwei Zahlen"></label><button class="cta" style="margin-top:22px">Bestellung zeigen</button></form></section>`; },
+};
+const zeige = (s, hoch = true) => { seite = s; clearInterval(uhrT); app.innerHTML = ansicht[s](); if (hoch) scrollTo(0, 0); maleAlle(app, D.zutaten); if (s === 'start') { kreisel($('#rad')); uhr(); uhrT = setInterval(uhr, 1000); lange(); } if (s === 'belegen') { stand(); pfeile($('#plate'), B.pizzen[akt], D.zutaten); } if (s === 'abholen') { lade('img/ofen.jpg'); lade('img/schieber.webp'); } };
+const uhr = () => { const u = $('#uhr'); if (!u) return; const t = D.termin, j = Date.now() + versatz, r = t.beginn - j; if (r <= 0) { u.textContent = j < t.ende ? 'Der Ofen läuft!' : 'Schön war’s!'; return; } const m = r / 6e4 | 0, tg = m / 1440 | 0, st = (m / 60 | 0) % 24; u.innerHTML = (tg ? [[tg, tg === 1 ? 'Tag' : 'Tage'], [st, 'Std'], [m % 60, 'Min']] : [[st, 'Std'], [m % 60, 'Min'], [(r / 1000 | 0) % 60, 'Sek']]).map(([a, b]) => `<span><b>${a}</b>${b}</span>`).join(''); };
+const stand = t => { const n = B.pizzen[akt].ids.length; $('#hint').textContent = t || (n ? `${n} von ${D.einst.maxZutaten} Zutaten` : 'Tipp auf eine Zutat, sie fliegt auf die Pizza'); $('#pp').textContent = euro(preis(B.pizzen[akt])); };
+const saat = () => 1 + (Math.random() * 9000 | 0);
+
+function lege(id) {
+  const p = B.pizzen[akt], z = Z(id), an = !p.ids.includes(id), b = app.querySelector(`.z[data-k="${CSS.escape(id)}"]`), box = $('#plate .top'), g = box.querySelector(`[data-k="${CSS.escape(id)}"]`);
+  if (an && p.ids.length >= D.einst.maxZutaten) return melde(`${D.einst.maxZutaten} Zutaten sind das Maximum. Der Teig hat auch Gefühle.`);
+  const alt = p.pos[id]; an ? drauf(p, z) : runter(p, id); b?.setAttribute('aria-pressed', an); stand();
+  const r = box.getBoundingClientRect(), q = b.querySelector('i').getBoundingClientRect(), X = q.left + q.width / 2 - r.left, Y = q.top + q.height / 2 - r.top, f = r.width / 400, at = (x, y, a, s) => `translate(-50%,-50%) translate(${x}px,${y}px) rotate(${a}deg) scale(${s})`;
+  if (an) { g.innerHTML = p.pos[id].map((s, i) => stueck(z, s, i, false)).join(''); if (!calm) [...g.children].forEach((e, i) => { const s = p.pos[id][i], dx = X - s[0] * f, dy = Y - s[1] * f; e.animate([{ transform: at(dx, dy, s[2] - 200, .5), opacity: 0 }, { opacity: 1, offset: .12 }, { transform: at(dx * .4, dy * .3 - 46, s[2] - 60, 1.6), offset: .6, easing: 'ease-in' }, { transform: at(0, 0, s[2], .9), offset: .88 }, { transform: at(0, 0, s[2], 1) }], { duration: 640, delay: i * 55, fill: 'backwards', easing: 'ease-out' }); }); }
+  else [...g.children].forEach((e, i) => { if (calm) return e.remove(); const s = alt[i]; e.animate([{ transform: at(0, 0, s[2], 1) }, { transform: at(X - s[0] * f, Y - s[1] * f, s[2] + 180, .4), opacity: 0 }], { duration: 300, delay: i * 18, fill: 'forwards', easing: 'ease-in' }).onfinish = () => e.remove(); });
+  pfeile($('#plate'), p, D.zutaten, an ? id : null);
+}
+
+export async function neuLaden() { const v = await api('start'); D = v; versatz = v.jetzt - Date.now(); design(D.einst.design); return D; }
+async function holeMeine() { const t = merke.lies('token', null); if (!t) return meine = null; try { meine = await api('meine', { token: t }); if (meine.termin !== D.termin?.id) meine = null; } catch (e) { if (e.status === 404) merke.schreib('token', null); meine = null; } }
+export async function heim() { await neuLaden(); await holeMeine(); zeige('start'); }
+
+async function absenden(e) {
+  e.preventDefault(); if (arbeitet) return; B.name = $('#name').value.trim(); if (!B.slot) return melde('Such dir noch eine Abholzeit aus.'); if (B.name.length < 2) { $('#name').focus(); return melde('Wie heißt du?'); }
+  arbeitet = true; $('#ab').disabled = true; const neu = !B.token;
+  try {
+    const p0 = B.pizzen[0], o = await api('bestellen', { termin: D.termin.id, token: B.token || undefined, name: B.name, slot: B.slot, pizzen: B.pizzen.map(p => p.ids), getraenke: B.durst ? B.getraenke : {} });
+    merke.schreib('token', o.token); merke.schreib('name', B.name); merke.schreib('letzte', B.pizzen.map(p => p.ids)); meine = o; let zu; if (neu) { try { zu = await backen(p0, D.zutaten); } catch (f) { console.warn(f); document.querySelector('.ofen')?.remove(); document.body.classList.remove('fest'); } }
+    B = leer(); zeige('code'); zu?.(); if (!neu) melde('Änderung gespeichert.'); neuLaden().catch(() => { });
+  } catch (f) { melde(f.message); if (f.status === 409) { try { const alt = B.slot; await neuLaden(); if (!D.termin) { zeige('start'); } else { for (const p of B.pizzen) for (const i of [...p.ids]) if (!Z(i)) runter(p, i); for (const i of Object.keys(B.getraenke)) if (!G(i)) delete B.getraenke[i]; const s = D.termin.slots.find(x => x.zeit === alt); if (!B.token && (!s || s.frei < B.pizzen.length)) B.slot = null; zeige('abholen', false); } } catch { } } else if ($('#ab')) $('#ab').disabled = false; }
+  arbeitet = false;
+}
+export const frage = (t, text, ja) => new Promise(ok => { const d = document.createElement('dialog'); d.innerHTML = `<h2>${esc(t)}</h2><p>${esc(text)}</p><div class="zwei"><button class="still" value="0">Nein</button><button class="cta" value="1">${esc(ja)}</button></div>`; document.body.append(d); d.onclick = e => { const b = e.target.closest('button'); if (b) d.close(b.value); }; d.onclose = () => { ok(d.returnValue === '1'); d.remove(); }; d.showModal(); });
+
+/* Geheimer Eingang: Logo lange drücken */
+function lange() { const l = $('.logo'); let t; l.onpointerdown = () => { t = setTimeout(pin, 750); }; l.onpointerup = l.onpointerleave = l.onpointercancel = () => clearTimeout(t); l.oncontextmenu = e => e.preventDefault(); }
+function pin() {
+  if (adminSitzung()) return admin(app); const d = document.createElement('dialog'); d.innerHTML = '<form><h2>Chefsache</h2><p>Code eingeben</p><input id="pin" type="password" inputmode="numeric" autocomplete="off" maxlength="12" aria-label="Code"><p class="f" role="alert"></p><div class="zwei"><button type="button" class="still">Abbrechen</button><button class="cta">Rein</button></div></form>'; document.body.append(d); d.onclose = () => d.remove(); d.querySelector('.still').onclick = () => d.close();
+  d.querySelector('form').onsubmit = async e => { e.preventDefault(); const i = d.querySelector('input'); try { const r = await api('admin/login', { pin: i.value }); merke.schreib('sitzung', r.sitzung); d.close(); clearInterval(uhrT); admin(app); } catch (f) { d.querySelector('.f').textContent = f.message; i.value = ''; i.focus(); } }; d.showModal();
+}
+
+document.addEventListener('submit', async e => { if (e.target.id === 'form') absenden(e); if (e.target.id === 'such') { e.preventDefault(); try { meine = await api('finden', { name: $('#sname').value, code: $('#scode').value }); merke.schreib('token', meine.token); merke.schreib('name', meine.name); zeige('code'); } catch (f) { melde(f.message); } } });
+app.addEventListener('click', async e => {
+  const b = e.target.closest('button'); if (!b || b.disabled || app.dataset.admin) return; const d = b.dataset;
+  if (d.zu) { if (d.zu === 'start') return heim().catch(f => { melde(f.message); zeige('start'); }); return zeige(d.zu); }
+  if (b.id === 'neu') return location.reload();
+  if (d.k) return lege(d.k); if (d.weg) return lege(d.weg);
+  if (b.id === 'los') { B = leer(); B.pizzen.push(neuePizza([], [], saat())); akt = 0; return zeige('belegen'); }
+  if (b.id === 'nochmal') { B = leer(); B.pizzen = merke.lies('letzte', []).map(p => p.filter(Z)).filter(p => p.length).slice(0, D.termin.max).map(p => neuePizza(p, D.zutaten, saat())); B.fertig = true; return zeige('korb'); }
+  if (b.id === 'fertig') { B.fertig = true; return zeige('korb'); }
+  if (b.id === 'noch') { B.pizzen.push(neuePizza([], [], saat())); akt = B.pizzen.length - 1; return zeige('belegen'); }
+  if (d.aendern) { akt = +d.aendern; return zeige('belegen'); }
+  if (d.wegP) { B.pizzen.splice(+d.wegP, 1); if (B.pizzen.length) return zeige('korb', false); return zeige('start'); }
+  if (d.durst) { B.durst = d.durst === '1'; if (!B.durst) B.getraenke = {}; const y = scrollY; zeige('korb', false); scrollTo(0, y); if (B.durst) app.querySelector('.drink').scrollIntoView({ behavior: calm ? 'auto' : 'smooth' }); return; }
+  if (d.pm) { const k = b.closest('.fla'), id = k.dataset.g, n = Math.min(12, Math.max(0, (B.getraenke[id] || 0) + +d.pm)); n ? B.getraenke[id] = n : delete B.getraenke[id]; k.classList.toggle('an', n > 0); k.querySelector('output').textContent = n; k.querySelector('[data-pm="-1"]').disabled = !n; $('#su').textContent = euro(summe()); return; }
+  if (b.id === 'zurzeit') { if (D.getraenke.length && B.durst === null) { app.querySelector('.drink').scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'center' }); return melde('Kurz noch: Was zu trinken?'); } return zeige('abholen'); }
+  if (d.slot) { B.slot = d.slot; app.querySelectorAll('[data-slot]').forEach(x => x.setAttribute('aria-pressed', x === b)); return; }
+  if (b.id === 'kal') { if (window.hofApi) return melde('Das klappt erst auf der echten Seite.'); location.href = `/api/kalender.ics?d=${meine.ics.d}&t=${meine.ics.t}`; return; }
+  if (b.id === 'umbau') { B = leer(); B.token = meine.token; B.name = meine.name; B.slot = meine.slot; B.alt = { slot: meine.slot, n: meine.pizzen.length }; B.fertig = true; B.pizzen = meine.pizzen.map(p => neuePizza(p.z.map(x => x.id), D.zutaten, saat())); B.durst = meine.getraenke.length > 0; for (const g of meine.getraenke) if (G(g.id)) B.getraenke[g.id] = g.n; return zeige('korb'); }
+  if (b.id === 'storno' && await frage('Wirklich stornieren?', 'Der Teig hat sich schon auf dich gefreut.', 'Stornieren')) { try { meine = await api('storno', { token: meine.token }); merke.schreib('token', null); zeige('code'); } catch (f) { melde(f.message); } }
+});
+addEventListener('resize', () => { if (seite === 'belegen' && !app.dataset.admin && $('#plate')) pfeile($('#plate'), B.pizzen[akt], D.zutaten); });
+document.fonts?.ready.then(() => { if (seite === 'belegen' && $('#plate')) pfeile($('#plate'), B.pizzen[akt], D.zutaten); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && seite === 'start' && !app.dataset.admin && D) heim().catch(() => { }); });
+heim().then(() => { if (location.hash === '#admin' && adminSitzung()) { clearInterval(uhrT); admin(app); } }).catch(f => { app.innerHTML = `<div class="laden"><p>${esc(f.message)}<br><button class="link" id="neu">Neu laden</button></p></div>`; });

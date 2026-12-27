@@ -1,0 +1,183 @@
+// Kern der Bestellseite: alle Regeln, unabhängig von Cloudflare. "ablage" ist ein einfacher Schlüssel-Wert-Speicher.
+import { ZUTATEN, GETRAENKE, EINSTELLUNGEN, TERMIN } from './start.js';
+
+export const ortszeit = ms => new Date(ms).toLocaleString('sv-SE', { timeZone: 'Europe/Berlin' }).replace(' ', 'T'); // 2026-12-31T17:00:00
+export const inMs = lokal => { const w = Date.parse(lokal.slice(0, 16) + ':00Z'); let t = w; for (let i = 0; i < 2; i++) t = w - (Date.parse(ortszeit(t) + 'Z') - t); return t; };
+const min = t => +t.slice(0, 2) * 60 + +t.slice(3, 5), uhr = m => String(m / 60 | 0).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+class Fehler extends Error { constructor(text, status = 400) { super(text); this.status = status; } }
+const nein = (t, s) => { throw new Fehler(t, s); };
+const text = (v, max, was) => { v = typeof v === 'string' ? v.replace(/[\u0000-\u0009\u000b-\u001f]/g, '').trim() : ''; if (v.length > max) nein(`${was} ist zu lang (höchstens ${max} Zeichen).`); return v; };
+const zahl = (v, von, bis, was) => { v = Number(v); if (!Number.isFinite(v) || v < von || v > bis) nein(`${was}: Bitte eine Zahl von ${von} bis ${bis}.`); return v; };
+const ganz = (...a) => Math.round(zahl(...a));
+const muster = (v, re, was) => typeof v === 'string' && re.test(v) ? v : nein(`${was} stimmt nicht.`);
+const tag = (v, was) => { muster(v, /^\d{4}-\d\d-\d\d$/, was); const d = new Date(v + 'T00:00:00Z'); return isNaN(d) || d.toISOString().slice(0, 10) !== v ? nein(`${was} stimmt nicht.`) : v; };
+const zeit = (v, was) => muster(v, /^([01]\d|2[0-3]):[0-5]\d$/, was);
+const kennung = () => Array.from(crypto.getRandomValues(new Uint8Array(18)), b => b.toString(16).padStart(2, '0')).join('');
+const gleich = (a, b) => { a = String(a); b = String(b); let d = a.length ^ b.length; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i % (b.length || 1)); return d === 0; };
+const normal = n => n.toLowerCase().replace(/\s+/g, ' ').trim();
+const lebt = o => o.status !== 'storniert';
+const STATUS = ['neu', 'ofen', 'fertig', 'abgeholt', 'storniert'];
+
+export class Hof {
+  constructor(ablage) { this.a = ablage; }
+  async lies(k, sonst) { return (await this.a.get(k)) ?? structuredClone(sonst); }
+  async liste(p) { return [...(await this.a.list({ prefix: p })).values()]; }
+  einst() { return this.lies('einstellungen', EINSTELLUNGEN); }
+  zutaten() { return this.lies('zutaten', ZUTATEN); }
+  getraenke() { return this.lies('getraenke', GETRAENKE); }
+  termine() { return this.lies('termine', [TERMIN]); }
+
+  // Fehlversuche begrenzen. Bleibt gespeichert, auch wenn der Server schläft.
+  async bremse(art, wer, max, minuten, jetzt, zaehlen) {
+    const k = `bremse:${art}:${wer}`, b = await this.a.get(k), n = b && b.bis > jetzt ? b.n : 0;
+    if (n >= max) nein(`Zu viele Versuche. Probier es in ${Math.max(1, Math.ceil((b.bis - jetzt) / 6e4))} Minuten noch mal.`, 429);
+    if (zaehlen) await this.a.put(k, { n: n + 1, bis: n ? b.bis : jetzt + minuten * 6e4 });
+  }
+
+  async naechster(jetzt) { const h = ortszeit(jetzt).slice(0, 10); return (await this.termine()).filter(t => t.aktiv && t.datum >= h).sort((a, b) => (a.datum + a.von).localeCompare(b.datum + b.von))[0]; }
+  offen(t, jetzt) { return ortszeit(jetzt).slice(0, 16) < t.schluss; }
+  async lage(t, e, jetzt, ohne) {
+    const best = (await this.liste(`best:${t.id}:`)).filter(o => lebt(o) && o.id !== ohne), je = {};
+    for (const o of best) je[o.slot] = (je[o.slot] || 0) + o.pizzen.length;
+    const da = ortszeit(jetzt).slice(0, 16), slots = [];
+    for (let m = min(t.von); m < min(t.bis); m += e.takt) { const u = uhr(m); slots.push({ zeit: u, frei: `${t.datum}T${u}` <= da ? 0 : Math.max(0, t.proSlot - (je[u] || 0)) }); }
+    return { best, slots, rest: Math.max(0, t.teiglinge - best.reduce((s, o) => s + o.pizzen.length, 0)) };
+  }
+
+  async start(jetzt) {
+    const e = await this.einst(), t = await this.naechster(jetzt), aus = { einst: e, zutaten: (await this.zutaten()).filter(z => z.aktiv || z.fix), getraenke: (await this.getraenke()).filter(g => g.aktiv), termin: null, jetzt };
+    if (t) {
+      const l = await this.lage(t, e, jetzt), frei = Math.max(0, ...l.slots.map(s => s.frei));
+      aus.termin = { id: t.id, datum: t.datum, von: t.von, bis: t.bis, schluss: t.schluss, titel: t.titel, beginn: inMs(`${t.datum}T${t.von}`), ende: inMs(`${t.datum}T${t.bis}`), offen: this.offen(t, jetzt), slots: l.slots, max: Math.min(e.maxPizzen, l.rest, frei) };
+      aus.wand = l.best.flatMap(o => o.pizzen.map((p, i) => ({ z: p.z.map(x => x.id), s: [...o.id].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 9973, 7), i }))).sort((a, b) => a.s - b.s);
+    }
+    return aus;
+  }
+
+  // Wunsch prüfen und mit heutigen Namen und Preisen festhalten
+  async pruefe(k, e, alt) {
+    const name = text(k.name, 40, 'Der Name'); if (name.length < 2) nein('Wie heißt du? Bitte trag deinen Namen ein.');
+    const alle = await this.zutaten(), schon = new Set(alt ? alt.pizzen.flatMap(p => p.z.map(x => x.id)) : []);
+    if (!Array.isArray(k.pizzen) || !k.pizzen.length) nein('Da fehlt noch eine Pizza.');
+    if (k.pizzen.length > e.maxPizzen) nein(`Mehr als ${e.maxPizzen} Pizzen pro Bestellung gehen nicht.`);
+    const pizzen = k.pizzen.map(p => {
+      const ids = [...new Set(Array.isArray(p) ? p.map(String) : nein('Diese Pizza versteht der Ofen nicht.'))].filter(i => !alle.some(z => z.id === i && z.fix));
+      if (ids.length > e.maxZutaten) nein(`Höchstens ${e.maxZutaten} Zutaten pro Pizza. Der Teig hat auch Gefühle.`);
+      const z = ids.map(i => { const x = alle.find(z => z.id === i); if (!x || !(x.aktiv || schon.has(i))) nein(`${x ? x.name : 'Eine Zutat'} ist leider gerade aus. Bitte tausch sie aus.`, 409); return { id: x.id, name: x.name, preis: x.preis }; });
+      return { z, preis: e.preis + z.reduce((s, x) => s + x.preis, 0) };
+    });
+    const g = await this.getraenke(), schonG = new Set(alt ? alt.getraenke.map(x => x.id) : []), getraenke = [];
+    for (const [id, n] of Object.entries(k.getraenke && typeof k.getraenke === 'object' ? k.getraenke : {})) {
+      const anzahl = ganz(n, 0, 12, 'Anzahl der Getränke'); if (!anzahl) continue;
+      const x = g.find(y => y.id === id); if (!x || !(x.aktiv || schonG.has(id))) nein(`${x ? x.name : 'Ein Getränk'} ist leider gerade aus.`, 409);
+      getraenke.push({ id, name: x.name, preis: x.preis, n: anzahl });
+    }
+    return { name, pizzen, getraenke, summe: pizzen.reduce((s, p) => s + p.preis, 0) + getraenke.reduce((s, x) => s + x.preis * x.n, 0) };
+  }
+
+  gast(o, t, jetzt) { const { id, code, name, slot, pizzen, getraenke, summe, status, token } = o; return { id, code, name, slot, pizzen, getraenke, summe, status, token, datum: t.datum, schluss: t.schluss, termin: t.id, aenderbar: o.status === 'neu' && this.offen(t, jetzt), ics: { d: t.datum, t: slot } }; }
+  async meine(token) {
+    const ref = typeof token === 'string' && /^[0-9a-f]{36}$/.test(token) && await this.a.get('token:' + token); if (!ref) nein('Diese Bestellung gibt es nicht mehr.', 404);
+    const o = await this.a.get(ref), t = o && (await this.termine()).find(x => x.id === o.termin); return o && t ? { ref, o, t } : nein('Diese Bestellung gibt es nicht mehr.', 404);
+  }
+
+  async bestellen(k, x) {
+    const e = await this.einst(); let alt = null, t;
+    if (k.token) { const m = await this.meine(k.token); alt = m.o; t = m.t; if (alt.status !== 'neu') nein('Diese Bestellung lässt sich nicht mehr ändern.', 409); }
+    else { t = await this.naechster(x.jetzt); if (!t || t.id !== k.termin) nein('Der Termin hat sich geändert. Lade die Seite bitte neu.', 409); await this.bremse('best', x.ip, 12, 60, x.jetzt, false); }
+    if (!this.offen(t, x.jetzt)) nein('Bestellschluss war leider schon. Frag Dani direkt.', 409);
+    const neu = await this.pruefe(k, e, alt), l = await this.lage(t, e, x.jetzt, alt?.id), n = neu.pizzen.length;
+    if (l.rest < n) nein(l.rest ? 'So viele Teiglinge sind nicht mehr da.' : 'Ausverkauft! Alle Teiglinge sind weg.', 409);
+    const s = l.slots.find(y => y.zeit === k.slot); if (!s) nein('Bitte such dir eine Abholzeit aus.');
+    if (s.frei < n) nein(`Um ${s.zeit} Uhr ist gerade jemand schneller gewesen. Bitte wähl eine andere Zeit.`, 409);
+    let o;
+    if (alt) o = { ...alt, ...neu, slot: s.zeit, bezahlt: alt.bezahlt && alt.summe === neu.summe, geaendert: x.jetzt };
+    else {
+      const weg = new Set((await this.liste(`best:${t.id}:`)).map(y => y.code)), frei = []; for (let i = 10; i < 100; i++) if (!weg.has(i)) frei.push(i);
+      if (!frei.length) nein('Für diesen Abend sind alle Abholcodes vergeben.', 409);
+      const id = kennung().slice(0, 12); o = { id, termin: t.id, code: frei[crypto.getRandomValues(new Uint32Array(1))[0] % frei.length], token: kennung(), status: 'neu', bezahlt: false, erstellt: x.jetzt, slot: s.zeit, ...neu };
+      await this.bremse('best', x.ip, 12, 60, x.jetzt, true); await this.a.put('token:' + o.token, `best:${t.id}:${id}`);
+    }
+    await this.a.put(`best:${t.id}:${o.id}`, o); x.melde?.(); return this.gast(o, t, x.jetzt);
+  }
+  async finden(k, x) {
+    const code = Number(k.code), name = normal(text(k.name, 40, 'Der Name')); await this.bremse('code', x.ip, 8, 15, x.jetzt, false);
+    const t = await this.naechster(x.jetzt), o = t && (await this.liste(`best:${t.id}:`)).find(y => y.code === code && normal(y.name) === name);
+    if (!o) { await this.bremse('code', x.ip, 8, 15, x.jetzt, true); nein('Name und Code passen nicht zusammen.', 404); } return this.gast(o, t, x.jetzt);
+  }
+  async storno(k, x) {
+    const { ref, o, t } = await this.meine(k.token); if (o.status !== 'neu' || !this.offen(t, x.jetzt)) nein('Stornieren geht nicht mehr. Sag Dani bitte direkt Bescheid.', 409);
+    o.status = 'storniert'; o.storniert = x.jetzt; await this.a.put(ref, o); x.melde?.(); return this.gast(o, t, x.jetzt);
+  }
+
+  /* ---------- Admin ---------- */
+  async login(k, x) {
+    if (!x.pin) nein('Der Admin-Code ist auf dem Server noch nicht eingerichtet.', 503);
+    await this.bremse('pin', x.ip, 5, 15, x.jetzt, false); await this.bremse('pin', 'alle', 25, 1440, x.jetzt, false);
+    if (!gleich(k.pin ?? '', x.pin)) { await this.bremse('pin', x.ip, 5, 15, x.jetzt, true); await this.bremse('pin', 'alle', 25, 1440, x.jetzt, true); nein('Falscher Code.', 401); }
+    await this.a.delete('bremse:pin:' + x.ip); const s = kennung(); await this.a.put('sitzung:' + s, { bis: x.jetzt + 60 * 864e5, pin: await fingerabdruck(x.pin) });
+    for (const [k2, v] of await this.a.list({ prefix: 'bremse:' })) if (v.bis < x.jetzt) await this.a.delete(k2);
+    for (const [k2, v] of await this.a.list({ prefix: 'sitzung:' })) if (v.bis < x.jetzt) await this.a.delete(k2);
+    return { sitzung: s };
+  }
+  async darf(x) { const s = typeof x.sitzung === 'string' && /^[0-9a-f]{36}$/.test(x.sitzung) && await this.a.get('sitzung:' + x.sitzung); if (!s || s.bis < x.jetzt || !x.pin || s.pin !== await fingerabdruck(x.pin)) nein('Bitte neu anmelden.', 401); }
+  async alles(x) { return { einst: await this.einst(), zutaten: await this.zutaten(), getraenke: await this.getraenke(), termine: (await this.termine()).sort((a, b) => a.datum.localeCompare(b.datum)), bestellungen: (await this.liste('best:')).map(({ token, ...o }) => o).sort((a, b) => (a.slot + a.erstellt).localeCompare(b.slot + b.erstellt)), aktuell: (await this.naechster(x.jetzt))?.id ?? null, jetzt: x.jetzt, heute: ortszeit(x.jetzt).slice(0, 16) }; }
+
+  async admin(was, k, x) {
+    if (was === 'abmelden') { await this.a.delete('sitzung:' + x.sitzung); return {}; }
+    if (was === 'einstellungen') {
+      const e = await this.einst(), g = k.gruppen || e.gruppen;
+      const neu = { ...e, design: ganz(k.design ?? e.design, 1, 6, 'Design'), preis: ganz(k.preis ?? e.preis, 0, 10000, 'Preis'), maxZutaten: ganz(k.maxZutaten ?? e.maxZutaten, 1, 8, 'Zutaten pro Pizza'), maxPizzen: ganz(k.maxPizzen ?? e.maxPizzen, 1, 6, 'Pizzen pro Bestellung'),
+        ueberTitel: text(k.ueberTitel ?? e.ueberTitel, 80, 'Die Überschrift'), ueberText: text(k.ueberText ?? e.ueberText, 1200, 'Der Text'), zahlung: text(k.zahlung ?? e.zahlung, 120, 'Der Zahlungshinweis'),
+        gruppen: Object.fromEntries(['fundament', 'haupt', 'zugabe'].map(i => [i, text(g[i], 24, 'Der Gruppenname') || EINSTELLUNGEN.gruppen[i]])) };
+      await this.a.put('einstellungen', neu);
+    } else if (was === 'zutat' || was === 'getraenk') {
+      const zu = was === 'zutat', key = zu ? 'zutaten' : 'getraenke', l = await this[key](), alt = l.find(z => z.id === k.id); if (k.id && !alt) nein('Den Eintrag gibt es nicht mehr.', 404); if (!alt && l.length >= 60) nein('Mehr als 60 Einträge gehen nicht.');
+      const v = { ...(alt || {}), ...k }, neu = { id: alt?.id || 'x' + kennung().slice(0, 8), name: text(v.name, 28, 'Der Name') || nein('Der Name fehlt.'), preis: ganz(v.preis ?? 0, 0, 10000, 'Preis'), aktiv: v.aktiv !== false, bild: v.bild ? muster(v.bild, /^[a-z0-9-]{1,40}$/, 'Bild') : '' };
+      if (zu) Object.assign(neu, { gruppe: muster(v.gruppe, /^(fundament|haupt|zugabe)$/, 'Gruppe'), spruch: text(v.spruch ?? '', 90, 'Der Spruch'), menge: zahl(v.menge ?? 0, 0, 1000, 'Menge'), einheit: text(v.einheit ?? 'g', 12, 'Die Einheit') || 'g', ...(alt?.fix ? { fix: true, aktiv: true, preis: 0 } : {}) });
+      alt ? l.splice(l.indexOf(alt), 1, neu) : l.push(neu); await this.a.put(key, l);
+    } else if (was === 'schieben') {
+      const key = k.art === 'getraenk' ? 'getraenke' : 'zutaten', l = await this[key](), i = l.findIndex(z => z.id === k.id), r = k.richtung < 0 ? -1 : 1; if (i < 0) nein('Den Eintrag gibt es nicht mehr.', 404);
+      let j = i + r; while (l[j] && l[j].gruppe !== l[i].gruppe) j += r; if (l[j]) { [l[i], l[j]] = [l[j], l[i]]; await this.a.put(key, l); }
+    } else if (was === 'loeschen') {
+      const key = k.art === 'getraenk' ? 'getraenke' : 'zutaten', l = await this[key](), z = l.find(y => y.id === k.id); if (z?.fix) nein('Die Soße bleibt. Ohne die läuft nichts.');
+      await this.a.put(key, l.filter(y => y.id !== k.id)); if (z?.bild.startsWith('b-')) await this.a.delete('bild:' + z.bild);
+    } else if (was === 'bild') {
+      const d = Array.isArray(k.bilder) ? k.bilder.slice(0, 4) : []; if (!d.length) nein('Kein Bild angekommen.');
+      for (const b of d) if (typeof b !== 'string' || b.length > 160000 || !/^data:image\/(webp|png);base64,[A-Za-z0-9+/=]+$/.test(b)) nein('Dieses Bild ist zu groß oder hat das falsche Format.');
+      const id = 'b-' + kennung().slice(0, 12); await this.a.put('bild:' + id, d); return { bild: id };
+    } else if (was === 'termin') {
+      const l = await this.termine(), alt = l.find(t => t.id === k.id); if (k.id && !alt) nein('Den Termin gibt es nicht mehr.', 404); const v = { ...(alt || {}), ...k };
+      const neu = { id: alt?.id || 't' + kennung().slice(0, 8), titel: text(v.titel ?? '', 40, 'Der Titel'), datum: tag(v.datum, 'Datum'), von: zeit(v.von, 'Beginn'), bis: zeit(v.bis, 'Ende'), schluss: tag(String(v.schluss).slice(0, 10), 'Bestellschluss') + 'T' + zeit(String(v.schluss).slice(11, 16), 'Bestellschluss'), teiglinge: ganz(v.teiglinge, 0, 90, 'Teiglinge'), proSlot: ganz(v.proSlot, 1, 20, 'Pizzen pro Zeitfenster'), aktiv: v.aktiv !== false };
+      if (min(neu.bis) <= min(neu.von)) nein('Das Ende muss nach dem Beginn liegen.'); if (neu.schluss > `${neu.datum}T${neu.bis}`) nein('Der Bestellschluss liegt nach dem Pizza-Abend.');
+      alt ? l.splice(l.indexOf(alt), 1, neu) : l.push(neu); await this.a.put('termine', l);
+    } else if (was === 'termin-loeschen') {
+      const ks = await this.a.list({ prefix: `best:${muster(k.id, /^[a-z0-9]+$/, 'Termin')}:` }); for (const [key, o] of ks) { await this.a.delete(key); await this.a.delete('token:' + o.token); }
+      await this.a.put('termine', (await this.termine()).filter(t => t.id !== k.id));
+    } else if (was === 'bestellung') {
+      const key = `best:${k.termin}:${k.id}`, o = await this.a.get(key); if (!o) nein('Die Bestellung gibt es nicht mehr.', 404);
+      if (k.status !== undefined) { if (!STATUS.includes(k.status)) nein('Unbekannter Status.'); o.status = k.status; if (k.status === 'storniert') o.storniert = x.jetzt; else delete o.storniert; }
+      if (k.bezahlt !== undefined) o.bezahlt = !!k.bezahlt; if (k.slot !== undefined) o.slot = zeit(k.slot, 'Abholzeit'); await this.a.put(key, o);
+    } else if (was === 'push') {
+      const u = String(k.endpoint || ''); let h = ''; try { h = new URL(u); } catch { nein('Mitteilungen gehen auf diesem Gerät nicht.'); } if (h.protocol !== 'https:' || !/(^|\.)(push\.apple\.com|googleapis\.com|push\.services\.mozilla\.com|notify\.windows\.com)$/.test(h.hostname) || u.length > 1000) nein('Mitteilungen gehen auf diesem Gerät nicht.');
+      const l = (await this.lies('push', [])).filter(y => y !== u); await this.a.put('push', [...l, u].slice(-8)); return {};
+    } else nein('Das kenne ich nicht.', 404);
+    return this.alles(x);
+  }
+
+  // x: { jetzt, ip, pin, sitzung, melde }
+  async anfrage(pfad, k, x) {
+    try {
+      k = k && typeof k === 'object' && !Array.isArray(k) ? k : {};
+      if (pfad === 'start') return { status: 200, daten: await this.start(x.jetzt) };
+      if (pfad === 'bestellen') return { status: 200, daten: await this.bestellen(k, x) };
+      if (pfad === 'finden') return { status: 200, daten: await this.finden(k, x) };
+      if (pfad === 'meine') { const { o, t } = await this.meine(k.token); return { status: 200, daten: this.gast(o, t, x.jetzt) }; }
+      if (pfad === 'storno') return { status: 200, daten: await this.storno(k, x) };
+      if (pfad === 'admin/login') return { status: 200, daten: await this.login(k, x) };
+      if (pfad.startsWith('admin/')) { await this.darf(x); const w = pfad.slice(6); return { status: 200, daten: w === 'alles' ? await this.alles(x) : await this.admin(w, k, x) }; }
+      nein('Das kenne ich nicht.', 404);
+    } catch (f) { if (f instanceof Fehler) return { status: f.status, daten: { fehler: f.message } }; throw f; }
+  }
+}
+export const fingerabdruck = async t => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('hof:' + t))), b => b.toString(16).padStart(2, '0')).join('').slice(0, 24);

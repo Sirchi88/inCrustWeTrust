@@ -1,0 +1,11 @@
+// Vorschau: ersetzt den Server durch einen Speicher im Browser und legt Beispielbestellungen an
+import { Hof } from '../src/kern.js';
+const K = 'hof-demo-1', c = v => v === undefined ? v : structuredClone(v); let m; try { m = new Map(JSON.parse(localStorage.getItem(K)) || []); } catch { m = new Map(); }
+const sichern = () => { try { localStorage.setItem(K, JSON.stringify([...m])); } catch { } };
+const hof = new Hof({ get: async k => c(m.get(k)), put: async (k, v) => { m.set(k, c(v)); sichern(); }, delete: async k => { m.delete(k); sichern(); }, list: async ({ prefix }) => new Map([...m].filter(([k]) => k.startsWith(prefix)).sort(([a], [b]) => a < b ? -1 : 1).map(([k, v]) => [k, c(v)])) });
+const frage = (p, d, s, ip = 'du') => hof.anfrage(p, d, { jetzt: Date.now(), ip, pin: DEMO_PIN, sitzung: s });
+window.hofBild = (b, i) => { const l = m.get('bild:' + b); return l ? l[i % l.length] : ''; };
+const start = m.size ? Promise.resolve() : (async () => {
+  let n = 0; for (const [name, slot, pizzen, getraenke] of [['Lena', '18:00', [['kaese', 'salami', 'pilze'], ['kaese', 'gorgonzola', 'spinat', 'knoblauch']], { spezi: 1, still: 1 }], ['Markus', '18:10', [['kaese', 'scharf', 'peperoni', 'chilioel', 'zwiebeln']], { cola: 2 }], ['Resi', '17:30', [['kaese', 'schinken', 'rucola', 'parmesan']], {}], ['Basti', '19:00', [['kaese', 'paprika', 'oliven', 'basilikum'], ['kaese', 'scharf', 'pesto']], { energy: 2 }], ['Jana', '18:40', [['kaese', 'spinat', 'knoblauch', 'pilze', 'pesto']], { sprudel: 1 }]]) await frage('bestellen', { termin: 'silvester', name, slot, pizzen, getraenke }, null, 'bsp' + n++);
+})();
+window.hofApi = async (p, d, s) => { await start; const r = await frage(p, JSON.parse(JSON.stringify(d)), s); if (r.status >= 400) throw Object.assign(Error(r.daten.fehler), { status: r.status }); return structuredClone(r.daten); };
