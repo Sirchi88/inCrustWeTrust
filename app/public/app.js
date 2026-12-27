@@ -1,5 +1,5 @@
 // Bestellablauf für Gäste
-import { male, esc, stil, bildUrl, calm, neuePizza, drauf, runter, stueck, pizzaHtml, flaeche, maleAlle, pfeile, kreisel, lade, datei, flasche, abfuellen } from './pizza.js';
+import { male, esc, stil, spruch, bildUrl, calm, neuePizza, drauf, runter, stueck, pizzaHtml, flaeche, maleAlle, pfeile, kreisel, lade, datei, flasche, abfuellen } from './pizza.js';
 import { anfahrt, setzeKarte } from './karte.js';
 import { splash } from './splash.js';
 import { backen } from './ofen.js';
@@ -47,7 +47,7 @@ const ansicht = {
   belegen() {
     const p = B.pizzen[akt], gr = D.einst.gruppen, muss = D.zutaten.filter(z => z.gruppe === 'muss');
     return `<section class="seite beleg"><div class="fest-oben">${kopf(B.pizzen.length > 1 || B.fertig ? `Pizza Nummer ${akt + 1}` : 'Bau deine Pizza', B.fertig ? 'korb' : 'start')}<div class="plate" id="plate">${pizzaHtml(p, D.zutaten)}<svg class="arr" aria-hidden="true"></svg></div><p class="hint" id="hint" aria-live="polite"></p></div>
-      <div class="karte">${letzte().length && !B.token ? `<button class="link nochmal" id="nochmal">Letzte Pizza nochmal</button>` : ''}${muss.length ? `<section class="muss"><h2>${esc(gr.muss)}</h2><div>${muss.map(z => `<div class="${z.fix ? 'tom' : ''}"><i>${z.bild ? `<img alt="" src="${bildUrl(z.bild)}">` : ''}</i><b${stil(z, 'name')}>${esc(z.name)}</b><em${stil(z, 'spruch')}>${esc(z.spruch)}</em></div>`).join('')}</div></section>` : ''}${['fundament', 'haupt', 'zugabe'].map(g => { const l = D.zutaten.filter(z => z.gruppe === g); return l.length ? `<h2>${esc(gr[g])}</h2>${l.map(z => `<button class="z" data-k="${esc(z.id)}" aria-pressed="${p.ids.includes(z.id)}"><i>${z.bild ? `<img alt="" src="${bildUrl(z.bild)}">` : esc(z.name[0])}</i><span><b${stil(z, 'name')}>${esc(z.name)}</b><em${stil(z, 'spruch')}>${esc(z.spruch)}</em></span>${z.preis ? `<small>+ ${euro(z.preis)}</small>` : ''}<u></u></button>`).join('')}` : ''; }).join('')}</div>
+      <div class="karte">${letzte().length && !B.token ? `<button class="link nochmal" id="nochmal">Letzte Pizza nochmal</button>` : ''}${muss.length ? `<section class="muss"><h2>${esc(gr.muss)}</h2><div>${muss.map(z => `<div class="${z.fix ? 'tom' : ''}"><i>${z.bild ? `<img alt="" src="${bildUrl(z.bild)}">` : ''}</i><b${stil(z, 'name')}>${esc(z.name)}</b><em${stil(z, 'spruch')}>${spruch(z)}</em></div>`).join('')}</div></section>` : ''}${['fundament', 'haupt', 'zugabe'].map(g => { const l = D.zutaten.filter(z => z.gruppe === g); return l.length ? `<h2>${esc(gr[g])}</h2>${l.map(z => `<button class="z" data-k="${esc(z.id)}" aria-pressed="${p.ids.includes(z.id)}"><i>${z.bild ? `<img alt="" src="${bildUrl(z.bild)}">` : esc(z.name[0])}</i><span><b${stil(z, 'name')}>${esc(z.name)}</b><em${stil(z, 'spruch')}>${spruch(z)}</em></span>${z.preis ? `<small>+ ${euro(z.preis)}</small>` : ''}<u></u></button>`).join('')}` : ''; }).join('')}</div>
       <div class="unten"><button class="cta" id="fertig"><span class="l">Passt die Pizza?<small>${trinken().length ? 'Weiter zum Trinken' : 'Weiter'}</small></span><span class="p"><span id="pp"></span>${pfeilW}</span></button></div></section>`;
   },
   korb() {

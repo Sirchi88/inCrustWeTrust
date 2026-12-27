@@ -62,3 +62,6 @@ test('Nachspeise erst nach dem Einschalten', async () => {
 test('Schrift je Zutat wird geprüft', async () => {
   const f = neu(), ad = await admin(f), st = { name: { s: 'anton', f: false, u: true, c: '#1f6b38' }, spruch: { s: 'archivo', f: true, u: false, c: '' } }; assert.deepEqual((await ad('zutat', { id: 'salami', stil: st })).daten.zutaten.find(z => z.id === 'salami').stil, st); assert.deepEqual((await ad('zutat', { id: 'salami', aktiv: false })).daten.zutaten.find(z => z.id === 'salami').stil, st);
   for (const n of [{ s: 'comic' }, { s: 'anton', c: 'red;background:url(x)' }]) assert.equal((await ad('zutat', { id: 'salami', stil: { name: n } })).status, 400); });
+test('Einzelne Wörter im Spruch', async () => {
+  const f = neu(), ad = await admin(f), w = [{ i: 1, f: true, u: false, c: '#1f6b38' }, { i: 3, f: false, u: true, c: '' }], s = async worte => ad('zutat', { id: 'salami', stil: { worte } }); assert.deepEqual((await s([...w, { i: 5 }])).daten.zutaten.find(z => z.id === 'salami').stil, { worte: w });
+  assert.deepEqual((await f('start')).daten.zutaten.find(z => z.id === 'salami').stil.worte, w); for (const x of [{ i: -1, f: true }, { i: 0, c: 'red;}' }, null]) assert.equal((await s([x])).status, 400); assert.equal((await s([])).daten.zutaten.find(z => z.id === 'salami').stil, undefined); });

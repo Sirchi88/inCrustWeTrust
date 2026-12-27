@@ -104,3 +104,6 @@ html.splash{background:none}.splash body{background:#c62a18;transition:backgroun
 
 /* Nachspeise */
 .ks.nach{height:calc(100svh - 134px - env(safe-area-inset-bottom) - env(safe-area-inset-top));padding-top:0;margin-top:6px;min-height:400px}.ks.nach .flp{bottom:14%}.ks.nach .flp .flb{width:min(78vw,430px,calc(var(--fh)*1.05))!important;height:auto!important}.ks.nach .flp span::before{width:min(56vw,300px);left:max(-28vw,-150px);height:30px;bottom:-4px}.ks.nach .pr{font-size:25px}.kakao{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:7}
+
+/* Einzelne Wörter im Spruch: Fett bekommt eine Kontur, damit es auch in fetter Schrift auffällt */
+.wo-f{font-weight:800;-webkit-text-stroke:.045em currentColor;paint-order:stroke fill}.wo-u{text-decoration:underline;text-decoration-thickness:.09em;text-underline-offset:.14em}em:has(.wo){opacity:1}
