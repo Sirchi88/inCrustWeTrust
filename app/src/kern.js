@@ -30,6 +30,11 @@ const normal = n => n.toLowerCase().replace(/\s+/g, ' ').trim();
 const lebt = o => o.status !== 'storniert';
 const STATUS = ['neu', 'ofen', 'fertig', 'abgeholt', 'storniert'];
 
+// Ein Internetanschluss: bei IPv6 zählt das ganze Heimnetz (/64), sonst könnte man sich beliebig viele neue Adressen geben
+export const anschluss = ip => { ip = String(ip || 'lokal').toLowerCase(); if (!ip.includes(':')) return ip; const v4 = ip.match(/^::ffff:([\d.]+)$/); if (v4) return v4[1]; const [a, b] = ip.split('::'), l = a ? a.split(':') : [], r = b ? b.split(':') : []; return [...l, ...(b === undefined ? [] : Array(Math.max(0, 8 - l.length - r.length)).fill('0')), ...r].slice(0, 4).map(x => x.replace(/^0+(?=.)/, '')).join(':'); };
+// Neue Bestellungen je Anschluss in 12 Stunden, Änderungen je Bestellung und Stunde, Getränke je Bestellung
+const MAX_BEST = 6, MAX_AENDERN = 20, MAX_TRINKEN = 20;
+
 export class Hof {
   constructor(ablage) { this.a = ablage; }
   async lies(k, sonst) { return (await this.a.get(k)) ?? structuredClone(sonst); }
@@ -37,9 +42,10 @@ export class Hof {
   einst() { return this.lies('einstellungen', EINSTELLUNGEN); }
   // Neue Zutaten aus dem Startbestand kommen genau einmal dazu. Was Dani danach löscht, bleibt gelöscht.
   async zutaten() {
-    const l = await this.a.get('zutaten'); if (await this.a.get('stand')) return l ?? structuredClone(ZUTATEN);
-    await this.a.put('stand', 1); if (!l) return structuredClone(ZUTATEN);
-    if (!l.some(z => z.id === 'thunfisch' || normal(z.name) === 'thunfisch')) { const i = l.findIndex(z => z.id === 'schinken'); l.splice(i < 0 ? l.length : i + 1, 0, structuredClone(ZUTATEN.find(z => z.id === 'thunfisch'))); await this.a.put('zutaten', l); } return l;
+    const l = await this.a.get('zutaten'), stand = await this.a.get('stand') || 0; if (stand > 1) return l ?? structuredClone(ZUTATEN);
+    await this.a.put('stand', 2); if (!l) return structuredClone(ZUTATEN); const neu = structuredClone(ZUTATEN.find(z => z.id === 'thunfisch')), da = l.find(z => z.id === 'thunfisch');
+    // Stand 2: Der Thunfisch hat jetzt sein Bild und geht damit an
+    if (da && !da.bild) Object.assign(da, { bild: neu.bild, aktiv: true }); else if (!stand && !da && !l.some(z => normal(z.name) === 'thunfisch')) { const i = l.findIndex(z => z.id === 'schinken'); l.splice(i < 0 ? l.length : i + 1, 0, neu); } await this.a.put('zutaten', l); return l;
   }
   getraenke() { return this.lies('getraenke', GETRAENKE); }
   rezepte() { return this.lies('rezepte', REZEPTE); }
@@ -50,7 +56,7 @@ export class Hof {
   // Fehlversuche begrenzen. Bleibt gespeichert, auch wenn der Server schläft.
   async bremse(art, wer, max, minuten, jetzt, zaehlen) {
     const k = `bremse:${art}:${wer}`, b = await this.a.get(k), n = b && b.bis > jetzt ? b.n : 0;
-    if (n >= max) nein(`Zu viele Versuche. Probier es in ${Math.max(1, Math.ceil((b.bis - jetzt) / 6e4))} Minuten noch mal.`, 429);
+    if (n >= max) nein(art === 'best' ? 'Von deinem Internetanschluss kamen schon ziemlich viele Bestellungen. Sag Dani kurz Bescheid.' : `Zu viele Versuche. Probier es in ${Math.max(1, Math.ceil((b.bis - jetzt) / 6e4))} Minuten noch mal.`, 429);
     if (zaehlen) await this.a.put(k, { n: n + 1, bis: n ? b.bis : jetzt + minuten * 6e4 });
   }
 
@@ -103,6 +109,7 @@ export class Hof {
       const x = g.find(y => y.id === id); if (!x || !((x.aktiv && (!x.nach || e.nachspeise)) || schonG.has(id))) nein(`${x ? x.name : 'Das'} ist leider gerade aus.`, 409);
       getraenke.push({ id, name: x.name, preis: x.preis, n: anzahl, ...(x.nach ? { nach: true } : {}) });
     }
+    if (getraenke.reduce((s, y) => s + y.n, 0) > MAX_TRINKEN) nein(`Mehr als ${MAX_TRINKEN} Getränke pro Bestellung gehen nicht.`);
     return { name, pizzen, getraenke, summe: pizzen.reduce((s, p) => s + p.preis, 0) + getraenke.reduce((s, x) => s + x.preis * x.n, 0) };
   }
 
@@ -112,29 +119,35 @@ export class Hof {
     const o = await this.a.get(ref), t = o && (await this.termine()).find(x => x.id === o.termin); return o && t ? { ref, o, t } : nein('Diese Bestellung gibt es nicht mehr.', 404);
   }
 
+  // Abgelaufene Sperren wegräumen, damit keine Internetadressen liegen bleiben
+  async fegen(jetzt) { for (const [k, v] of await this.a.list({ prefix: 'bremse:' })) if (v.bis < jetzt) await this.a.delete(k); }
   async bestellen(k, x) {
-    const e = await this.einst(); let alt = null, t;
-    if (k.token) { const m = await this.meine(k.token); alt = m.o; t = m.t; if (alt.status !== 'neu') nein('Diese Bestellung lässt sich nicht mehr ändern.', 409); }
-    else { t = (await this.sicht({ ...k, offen: false }, x)).t; if (t && t.id !== k.termin) t = (await this.sicht({ ...k, offen: true }, x)).t; if (!t || t.id !== k.termin) nein('Der Termin hat sich geändert. Lade die Seite bitte neu.', 409); await this.bremse('best', x.ip, 12, 60, x.jetzt, false); }
+    const e = await this.einst(), dani = !!x.sitzung && await this.darf(x).then(() => true, () => false); let alt = null, t;
+    if (k.token) { const m = await this.meine(k.token); alt = m.o; t = m.t; if (alt.status !== 'neu') nein('Diese Bestellung lässt sich nicht mehr ändern.', 409); await this.bremse('aendern', alt.id, MAX_AENDERN, 60, x.jetzt, false); }
+    else { t = (await this.sicht({ ...k, offen: false }, x)).t; if (t && t.id !== k.termin) t = (await this.sicht({ ...k, offen: true }, x)).t; if (!t || t.id !== k.termin) nein('Der Termin hat sich geändert. Lade die Seite bitte neu.', 409); if (!dani) await this.bremse('best', x.ip, MAX_BEST, 720, x.jetzt, false); }
     if (!this.offen(t, x.jetzt)) nein('Bestellschluss war leider schon. Frag Dani direkt.', 409);
     const neu = await this.pruefe(k, e, alt), l = await this.lage(t, e, x.jetzt, alt?.id), n = neu.pizzen.length;
     if (l.rest < n) nein(l.rest ? 'So viele Teiglinge sind nicht mehr da.' : 'Ausverkauft! Alle Teiglinge sind weg.', 409);
     const s = l.slots.find(y => y.zeit === k.slot); if (!s) nein('Bitte such dir eine Abholzeit aus.');
     if (s.frei < n) nein(`Um ${s.zeit} Uhr ist gerade jemand schneller gewesen. Bitte wähl eine andere Zeit.`, 409);
     let o;
+    if (alt) await this.bremse('aendern', alt.id, MAX_AENDERN, 60, x.jetzt, true);
     if (alt) o = { ...alt, ...neu, slot: s.zeit, bezahlt: alt.bezahlt && alt.summe === neu.summe, geaendert: x.jetzt };
     else {
-      const weg = new Set((await this.liste(`best:${t.id}:`)).map(y => y.code)), frei = []; for (let i = 10; i < 100; i++) if (!weg.has(i)) frei.push(i);
+      const da = await this.liste(`best:${t.id}:`), ohne = l => { const w = new Set(l.map(y => y.code)); return Array.from({ length: 90 }, (_, i) => i + 10).filter(i => !w.has(i)); };
+      let frei = ohne(da); if (!frei.length) frei = ohne(da.filter(lebt)); // erst wenn alles weg ist, Codes stornierter Bestellungen neu vergeben
       if (!frei.length) nein('Für diesen Abend sind alle Abholcodes vergeben.', 409);
       const id = kennung().slice(0, 12); o = { id, termin: t.id, code: frei[crypto.getRandomValues(new Uint32Array(1))[0] % frei.length], token: kennung(), status: 'neu', bezahlt: false, erstellt: x.jetzt, slot: s.zeit, ...neu };
-      await this.bremse('best', x.ip, 12, 60, x.jetzt, true); await this.a.put('token:' + o.token, `best:${t.id}:${id}`);
+      await this.fegen(x.jetzt); if (!dani) await this.bremse('best', x.ip, MAX_BEST, 720, x.jetzt, true); await this.a.put('token:' + o.token, `best:${t.id}:${id}`);
     }
     await this.a.put(`best:${t.id}:${o.id}`, o); x.melde?.(); return this.gast(o, t, x.jetzt);
   }
   async finden(k, x) {
     const code = Number(k.code), name = normal(text(k.name, 40, 'Der Name')); await this.bremse('code', x.ip, 8, 15, x.jetzt, false);
-    let t, o; for (t of await this.kommende(x.jetzt)) if (o = (await this.liste(`best:${t.id}:`)).find(y => y.code === code && normal(y.name) === name)) break;
-    if (!o) { await this.bremse('code', x.ip, 8, 15, x.jetzt, true); nein('Name und Code passen nicht zusammen.', 404); } return this.gast(o, t, x.jetzt);
+    let t, o, kennt; for (t of await this.kommende(x.jetzt)) { const l = (await this.liste(`best:${t.id}:`)).filter(y => normal(y.name) === name); kennt ||= l.length; if (o = l.filter(y => y.code === code).sort((a, b) => lebt(b) - lebt(a))[0]) break; }
+    // Zusätzlich je Name begrenzen, sonst ließen sich die 90 Codes von vielen Anschlüssen aus durchprobieren
+    if (kennt) await this.bremse('name', name, 25, 1440, x.jetzt, false);
+    if (!o) { await this.bremse('code', x.ip, 8, 15, x.jetzt, true); if (kennt) await this.bremse('name', name, 25, 1440, x.jetzt, true); nein('Name und Code passen nicht zusammen.', 404); } return this.gast(o, t, x.jetzt);
   }
   async storno(k, x) {
     const { ref, o, t } = await this.meine(k.token); if (o.status !== 'neu' || !this.offen(t, x.jetzt)) nein('Stornieren geht nicht mehr. Sag Dani bitte direkt Bescheid.', 409);
@@ -144,10 +157,10 @@ export class Hof {
   /* ---------- Admin ---------- */
   async login(k, x) {
     if (!x.pin) nein('Der Admin-Code ist auf dem Server noch nicht eingerichtet.', 503);
-    await this.bremse('pin', x.ip, 5, 15, x.jetzt, false); await this.bremse('pin', 'alle', 25, 1440, x.jetzt, false);
-    if (!gleich(k.pin ?? '', x.pin)) { await this.bremse('pin', x.ip, 5, 15, x.jetzt, true); await this.bremse('pin', 'alle', 25, 1440, x.jetzt, true); nein('Falscher Code.', 401); }
+    await this.bremse('pin', x.ip, 5, 15, x.jetzt, false); await this.bremse('pin', 'alle', String(x.pin).length > 7 ? 200 : 25, 1440, x.jetzt, false);
+    if (!gleich(k.pin ?? '', x.pin)) { await this.bremse('pin', x.ip, 5, 15, x.jetzt, true); await this.bremse('pin', 'alle', String(x.pin).length > 7 ? 200 : 25, 1440, x.jetzt, true); nein('Falscher Code.', 401); }
     await this.a.delete('bremse:pin:' + x.ip); const s = kennung(); await this.a.put('sitzung:' + s, { bis: x.jetzt + 60 * 864e5, pin: await fingerabdruck(x.pin) });
-    for (const [k2, v] of await this.a.list({ prefix: 'bremse:' })) if (v.bis < x.jetzt) await this.a.delete(k2);
+    await this.fegen(x.jetzt);
     for (const [k2, v] of await this.a.list({ prefix: 'sitzung:' })) if (v.bis < x.jetzt) await this.a.delete(k2);
     return { sitzung: s };
   }
@@ -211,7 +224,7 @@ export class Hof {
   // x: { jetzt, ip, pin, sitzung, melde }
   async anfrage(pfad, k, x) {
     try {
-      k = k && typeof k === 'object' && !Array.isArray(k) ? k : {};
+      k = k && typeof k === 'object' && !Array.isArray(k) ? k : {}; x = { ...x, ip: anschluss(x.ip) };
       if (pfad === 'start') return { status: 200, daten: await this.start(k, x) };
       if (pfad === 'karte') return { status: 200, daten: { karte: await this.lies('karte', null) } };
       if (pfad === 'bestellen') return { status: 200, daten: await this.bestellen(k, x) };

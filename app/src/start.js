@@ -9,8 +9,7 @@ export const ZUTATEN = [
   z('salami', 'haupt', 'Salami', 'Der sichere Hafen für Entscheidungsschwache.', 40, 'g'),
   z('scharf', 'haupt', 'Scharfe Salami', 'Brennt zweimal.', 40, 'g'),
   z('schinken', 'haupt', 'Schinken', 'Das Schwein ist nicht umsonst gestorben.', 40, 'g'),
-  // Wartet noch auf sein Bild und wird danach im Admin-Bereich eingeschaltet
-  z('thunfisch', 'haupt', 'Thunfisch', 'Um die halbe Welt geschwommen. Für deine Pizza.', 40, 'g', { aktiv: false, bild: '' }),
+  z('thunfisch', 'haupt', 'Thunfisch', 'Um die halbe Welt geschwommen. Für deine Pizza.', 40, 'g'),
   z('pilze', 'haupt', 'Champignons', 'Die legalen.', 35, 'g'),
   z('zwiebeln', 'haupt', 'Zwiebeln', 'Endlich ein Grund zum Heulen.', 20, 'g'),
   z('paprika', 'haupt', 'Paprika', 'Damit du sagen kannst, es war Gemüse dabei.', 35, 'g'),

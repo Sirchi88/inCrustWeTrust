@@ -2,7 +2,7 @@
 export const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 export const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 // Bild: [Anzahl Stücke, Breite eines Stücks bei Pizza = 400]
-const STUECK = { kaese: [8, 80], schinken: [5, 88], salami: [7, 84], scharf: [7, 84], pilze: [6, 72], zwiebeln: [6, 64], oliven: [9, 38], rucola: [7, 46], parmesan: [7, 50], basilikum: [5, 56], paprika: [6, 44], peperoni: [5, 44], spinat: [6, 58], knoblauch: [8, 42], gorgonzola: [7, 54], knobioel: [6, 64], chilioel: [6, 64], pesto: [6, 64] };
+const STUECK = { kaese: [8, 80], schinken: [5, 88], thunfisch: [6, 62], salami: [7, 84], scharf: [7, 84], pilze: [6, 72], zwiebeln: [6, 64], oliven: [9, 38], rucola: [7, 46], parmesan: [7, 50], basilikum: [5, 56], paprika: [6, 44], peperoni: [5, 44], spinat: [6, 58], knoblauch: [8, 42], gorgonzola: [7, 54], knobioel: [6, 64], chilioel: [6, 64], pesto: [6, 64] };
 const mass = z => STUECK[z.bild] || [6, 66];
 // In der Vorschau stecken alle Dateien in der Seite selbst, auf dem Server ist das einfach der Pfad
 export const datei = p => window.hofDatei ? window.hofDatei(p) : p;

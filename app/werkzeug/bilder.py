@@ -77,3 +77,11 @@ def tomaten():
     lab,n=nd.label(al>.4);sz=nd.sum(al>.4,lab,range(1,n+1));k=nd.binary_fill_holes(nd.binary_closing(lab==1+int(np.argmax(sz)),iterations=3));innen=nd.binary_erosion(k,iterations=3)
     al=np.where(innen,1,al*nd.binary_dilation(k,iterations=2));w=np.maximum(al,.05)[...,None];rgb=(a-245*(1-w))/w;im=img(np.dstack([rgb,al*255]));im=im.crop(im.getbbox());im.thumbnail((420,420),Image.LANCZOS);im.save(Z+"tomaten.webp",quality=88);print("tomaten",im.size)
 tomaten()
+# Thunfisch: vier Haeufchen im Raster 2 mal 2
+def thunfisch():
+    x,keep=key("thunfisch.jpg");lab,n=nd.label(nd.binary_closing(keep,iterations=6));o=sorted(nd.find_objects(lab),key=lambda s:-(s[0].stop-s[0].start)*(s[1].stop-s[1].start))[:4];o.sort(key=lambda s:(s[0].start>400,s[1].start))
+    for c,s in enumerate(o):
+        im=img(x[s[0].start-3:s[0].stop+3,s[1].start-3:s[1].stop+3]);im.thumbnail((190,190),Image.LANCZOS);shadow(im).save(f"{Z}thunfisch{c}.webp",quality=84)
+        b=np.asarray(im).astype(float).copy();ed=np.exp(-nd.distance_transform_edt(b[...,3]>128)/8)[...,None];b[...,:3]=b[...,:3]*[.95,.86,.74]*(1-ed*[.2,.3,.38]);shadow(img(b)).save(f"{Z}thunfisch{c}b.webp",quality=84);print("thunfisch",im.size)
+thunfisch()
+x,k=key("tiramisu.jpg");im=img(x);im=im.crop(im.getbbox());im.thumbnail((760,760),Image.LANCZOS);im.save(Z+"tiramisu.webp",quality=88);print("tiramisu",im.size)

@@ -7,6 +7,7 @@
   "assets": { "directory": "public", "binding": "ASSETS", "run_worker_first": ["/api/*"] },
   "durable_objects": { "bindings": [{ "name": "HOF", "class_name": "HofSpeicher" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["HofSpeicher"] }],
+  "ratelimits": [{ "name": "FLUT", "namespace_id": "1001", "simple": { "limit": 150, "period": 60 } }],
   // ADMIN_PIN steht absichtlich nicht hier, sondern als Geheimnis bei Cloudflare
   "observability": { "enabled": true }
 }

@@ -1,7 +1,7 @@
 // Cloudflare-Hülle: nimmt Anfragen an und reicht sie an ein einziges Durable Object weiter.
 // Weil dort alles nacheinander läuft, kann kein Zeitfenster doppelt vergeben werden.
 import { DurableObject } from 'cloudflare:workers';
-import { Hof } from './kern.js';
+import { Hof, anschluss } from './kern.js';
 
 const b64 = u => btoa(String.fromCharCode(...new Uint8Array(u))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const json = (d, status = 200) => Response.json(d, { status, headers: { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } });
@@ -19,7 +19,7 @@ export class HofSpeicher extends DurableObject {
     }
     if (pfad === 'admin/push-schluessel') return json({ schluessel: (await this.vapid()).oeffentlich });
     if (r.method !== 'POST') return json({ fehler: 'Das kenne ich nicht.' }, 404);
-    const roh = await r.text(); if (roh.length > 700000) return json({ fehler: 'Das ist zu groß.' }, 413);
+    const roh = await r.text(); if (roh.length > (pfad.startsWith('admin/') ? 700000 : 20000)) return json({ fehler: 'Das ist zu groß.' }, 413);
     let k; try { k = JSON.parse(roh || '{}'); } catch { return json({ fehler: 'Das habe ich nicht verstanden.' }, 400); }
     let meldung = false;
     const a = await this.nacheinander(() => this.hof.anfrage(pfad, k, { jetzt: Date.now(), ip: r.headers.get('cf-connecting-ip') || 'lokal', pin: this.env.ADMIN_PIN, sitzung: r.headers.get('x-sitzung'), melde: () => { meldung = true; } }));
@@ -59,6 +59,12 @@ export default {
   async fetch(r, env) {
     const u = new URL(r.url);
     if (u.pathname === '/api/kalender.ics') return kalender(u);
+    if (u.pathname.startsWith('/api/')) {
+      // Fremde Seiten, riesige Pakete und Dauerfeuer schon hier abweisen, bevor sie den Speicher beschäftigen
+      if (r.headers.get('sec-fetch-site') === 'cross-site' && r.method !== 'GET') return json({ fehler: 'Bestellen geht nur auf der Seite selbst.' }, 403);
+      if (+r.headers.get('content-length') > 700000) return json({ fehler: 'Das ist zu groß.' }, 413);
+      if (env.FLUT && !(await env.FLUT.limit({ key: anschluss(r.headers.get('cf-connecting-ip')) })).success) return json({ fehler: 'Ganz ruhig, der Ofen läuft nicht weg. Probier es in einer Minute noch mal.' }, 429);
+    }
     if (u.pathname.startsWith('/api/')) return env.HOF.get(env.HOF.idFromName('hof')).fetch(r);
     return env.ASSETS.fetch(r);
   },
