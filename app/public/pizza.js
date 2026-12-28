@@ -71,7 +71,8 @@ export function maleAlle(el, karte) {
 }
 
 /* Pfeile: jede Zutat behält ihren Platz links/rechts, der Pfeil zielt auf ein sichtbares Stück */
-const ROW = [1, 1, 2, 2, 0, 0, 3, 3];
+// Reihen: erst die Ecken, dort ist neben der runden Pizza am meisten Platz
+const ROW = [0, 0, 3, 3, 1, 1, 2, 2];
 export function pfeile(pl, p, karte, frisch) {
   pl.querySelectorAll('.lb').forEach(e => e.remove()); const W = pl.clientWidth, H = pl.clientHeight, P = pl.querySelector('.pz').offsetWidth, ox = (W - P) / 2, oy = (H - P) / 2;
   const mit = p.ids.filter(k => p.pos[k].length), ord = karte.filter(z => mit.includes(z.id)).map(z => z.id), pts = ord.map(k => p.pos[k].map(q => [ox + q[0] / 400 * P, oy + q[1] / 400 * P])), ziel = {}, wahl = {}; let out = '';
@@ -85,9 +86,12 @@ export function pfeile(pl, p, karte, frisch) {
   for (const k of reihe) {
     const n = p.slot[k], q = n % 2, row = ROW[n], ly = H / 2 + (row - 1.5) * Math.min(H, P * 1.12) * .27, l = document.createElement('button'), nm = karte.find(z => z.id === k).name;
     l.className = `lb ${q ? 'R' : 'L'} ${k === frisch ? 'new' : ''}`; l.dataset.weg = k; l.textContent = nm; l.setAttribute('aria-label', karte.find(z => z.id === k).muss ? nm : nm + ' entfernen'); l.style.top = ly + 'px'; const luft = Math.max(8, ox - 150); l.style[q ? 'right' : 'left'] = luft + 'px'; pl.append(l);
+    // Langer Name neben großer Pizza: erst auf zwei Zeilen, dann etwas kleiner
+    const dy = ly - H / 2, platz = W / 2 - Math.sqrt(Math.max(0, P * P / 4 - dy * dy)) * .94 - luft + P * .03;
+    if (l.offsetWidth > platz) { const br = [...nm.matchAll(/[ -]/g)].map(m => m.index + 1).sort((a, b) => Math.abs(a - nm.length / 2) - Math.abs(b - nm.length / 2))[0]; if (br) l.textContent = nm.slice(0, br).trimEnd() + '\n' + nm.slice(br); if (l.offsetWidth > platz) l.style.fontSize = Math.max(15, 21 * platz / l.offsetWidth) + 'px'; }
     const lw = luft + l.offsetWidth + 4; an[k] = { x0: q ? W - lw : lw, ly, row };
   }
-  const kurve = (k, [tx, ty]) => { const { x0, ly, row } = an[k], b = (row < 2 ? -1 : 1) * P * .13, dx = tx - x0, c1 = [x0 + dx * .35, ly + b], c2 = [tx - dx * .12, ty + b * 1.15]; let vx = tx - c2[0], vy = ty - c2[1]; const v = Math.hypot(vx, vy) || 1; vx /= v; vy /= v; const e = [tx - vx * P * .02, ty - vy * P * .02];
+  const kurve = (k, [tx, ty]) => { const { x0, ly, row } = an[k], b = (row < 2 ? -1 : 1) * P * (row % 3 ? .13 : .04), dx = tx - x0, c1 = [x0 + dx * .35, ly + b], c2 = [tx - dx * .12, ty + b * 1.15]; let vx = tx - c2[0], vy = ty - c2[1]; const v = Math.hypot(vx, vy) || 1; vx /= v; vy /= v; const e = [tx - vx * P * .02, ty - vy * P * .02];
     return { a: [x0, ly], c1, c2, e, w: Math.atan2(vy, vx), pt: Array.from({ length: 15 }, (_, i) => { const t = i / 14, u = 1 - t; return [0, 1].map(d => u * u * u * [x0, ly][d] + 3 * u * u * t * c1[d] + 3 * u * t * t * c2[d] + t * t * t * e[d]); }) }; };
   const seite = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]), kreuzt = (a, b) => { for (let i = 0; i < 14; i++) for (let j = 0; j < 14; j++) if (seite(a[i], a[i + 1], b[j]) * seite(a[i], a[i + 1], b[j + 1]) < 0 && seite(b[j], b[j + 1], a[i]) * seite(b[j], b[j + 1], a[i + 1]) < 0) return true; return false; };
   const da = Object.fromEntries(reihe.map(k => [k, kurve(k, ziel[k])])), stoert = (k, c) => reihe.filter(o => o !== k && kreuzt(c.pt, da[o].pt)).length;
