@@ -30,6 +30,12 @@ const normal = n => n.toLowerCase().replace(/\s+/g, ' ').trim();
 const lebt = o => o.status !== 'storniert';
 // Familienabend: Gespeichert bleiben die echten Preise, gezeigt wird alles kostenlos. Ohne feste Abholzeiten gilt für alle der Beginn.
 const zeigen = (o, t) => ({ ...o, ...(t?.ab ? { slot: t.von } : {}), ...(t?.familie ? { familie: true, summe: 0, pizzen: o.pizzen.map(p => ({ ...p, preis: 0, z: p.z.map(z => ({ ...z, preis: 0 })) })), getraenke: o.getraenke.map(g => ({ ...g, preis: 0 })) } : {}) });
+// Text für Danis Mitteilung: wer, was, wann
+const nachricht = (art, o, t, muss = [], nur = '') => {
+  const n = o.pizzen.length, P = n === 1 ? 'eine Pizza' : `${n} Pizzen`, wann = `${new Date(t.datum + 'T12:00Z').toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'numeric', timeZone: 'UTC' })}, ${t.ab ? 'ab ' + t.von : o.slot} Uhr`;
+  const was = [...o.pizzen.map(p => p.z.filter(z => !muss.includes(z.id)).map(z => z.name).join(', ') || nur), ...(o.getraenke.length ? [o.getraenke.map(g => `${g.n} × ${g.name}`).join(', ')] : [])].map(z => z.length > 160 ? z.slice(0, 157) + '…' : z);
+  return { titel: art === 'neu' ? `${o.name} hat ${P} bestellt` : art === 'storno' ? `${o.name} hat storniert` : `${o.name} hat die Bestellung geändert`, text: art === 'storno' ? `${wann}. ${n === 1 ? 'Eine Pizza fällt' : `${n} Pizzen fallen`} weg.` : [wann, ...was].join('\n'), id: o.id };
+};
 const STATUS = ['neu', 'ofen', 'fertig', 'abgeholt', 'storniert'];
 
 // Ein Internetanschluss: bei IPv6 zählt das ganze Heimnetz (/64), sonst könnte man sich beliebig viele neue Adressen geben
@@ -144,7 +150,7 @@ export class Hof {
       const id = kennung().slice(0, 12); o = { id, termin: t.id, code: frei[crypto.getRandomValues(new Uint32Array(1))[0] % frei.length], token: kennung(), status: 'neu', bezahlt: false, erstellt: x.jetzt, slot: s.zeit, ...neu };
       await this.fegen(x.jetzt); if (!dani) await this.bremse('best', x.ip, MAX_BEST, 720, x.jetzt, true); await this.a.put('token:' + o.token, `best:${t.id}:${id}`);
     }
-    await this.a.put(`best:${t.id}:${o.id}`, o); x.melde?.(); return this.gast(o, t, x.jetzt);
+    await this.a.put(`best:${t.id}:${o.id}`, o); x.melde?.(nachricht(alt ? 'geaendert' : 'neu', o, t, (await this.zutaten()).filter(z => z.muss).map(z => z.id), 'Nur ' + e.gruppen.muss)); return this.gast(o, t, x.jetzt);
   }
   async finden(k, x) {
     const code = Number(k.code), name = normal(text(k.name, 40, 'Der Name')); await this.bremse('code', x.ip, 8, 15, x.jetzt, false);
@@ -155,7 +161,7 @@ export class Hof {
   }
   async storno(k, x) {
     const { ref, o, t } = await this.meine(k.token); if (o.status !== 'neu' || !this.offen(t, x.jetzt)) nein('Stornieren geht nicht mehr. Sag Dani bitte direkt Bescheid.', 409);
-    o.status = 'storniert'; o.storniert = x.jetzt; await this.a.put(ref, o); x.melde?.(); return this.gast(o, t, x.jetzt);
+    o.status = 'storniert'; o.storniert = x.jetzt; await this.a.put(ref, o); x.melde?.(nachricht('storno', o, t)); return this.gast(o, t, x.jetzt);
   }
 
   /* ---------- Admin ---------- */
@@ -226,7 +232,7 @@ export class Hof {
       for (const i of ids) { const key = `best:${t}:${i}`, o = await this.a.get(key); if (!o) continue; if (k.loeschen === true) { await this.a.delete(key); await this.a.delete('token:' + o.token); continue; } o.status = k.status; if (k.status === 'storniert') o.storniert = x.jetzt; else delete o.storniert; await this.a.put(key, o); }
     } else if (was === 'push') {
       const u = String(k.endpoint || ''); let h = ''; try { h = new URL(u); } catch { nein('Mitteilungen gehen auf diesem Gerät nicht.'); } if (h.protocol !== 'https:' || !/(^|\.)(push\.apple\.com|googleapis\.com|push\.services\.mozilla\.com|notify\.windows\.com)$/.test(h.hostname) || u.length > 1000) nein('Mitteilungen gehen auf diesem Gerät nicht.');
-      const l = (await this.lies('push', [])).filter(y => y !== u); await this.a.put('push', [...l, u].slice(-8)); return {};
+      const p = k.p256dh ? { e: u, k: muster(k.p256dh, /^[\w-]{87}$/, 'Der Schlüssel'), a: muster(k.auth, /^[\w-]{22}$/, 'Der Schlüssel') } : u, l = (await this.lies('push', [])).filter(y => (y.e || y) !== u); await this.a.put('push', [...l, p].slice(-8)); return {};
     } else nein('Das kenne ich nicht.', 404);
     return this.alles(x);
   }
