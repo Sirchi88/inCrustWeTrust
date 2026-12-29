@@ -85,3 +85,21 @@ def thunfisch():
         b=np.asarray(im).astype(float).copy();ed=np.exp(-nd.distance_transform_edt(b[...,3]>128)/8)[...,None];b[...,:3]=b[...,:3]*[.95,.86,.74]*(1-ed*[.2,.3,.38]);shadow(img(b)).save(f"{Z}thunfisch{c}b.webp",quality=84);print("thunfisch",im.size)
 thunfisch()
 x,k=key("tiramisu.jpg");im=img(x);im=im.crop(im.getbbox());im.thumbnail((760,760),Image.LANCZOS);im.save(Z+"tiramisu.webp",quality=88);print("tiramisu",im.size)
+# Fior di Latte im Julienne-Schnitt: roh und gebacken liegen an derselben Stelle, darum derselbe Ausschnitt
+def fior():
+    x,k=key("fior-julienne.jpg");y,kb=key("fior-julienne-gebacken.jpg")
+    # Der duenn geschmolzene Rand spiegelt den blauen Grund grau: dort scheint stattdessen die Sosse durch
+    g=y[...,:3];kalt=np.clip((26-(g[...,0]-g[...,2]))/20,0,1)*np.clip((205-g.mean(-1))/50,0,1);kalt=nd.gaussian_filter(kalt,.8)[...,None];hell=g.mean(-1,keepdims=True)/190;y[...,:3]=g*(1-kalt)+np.array([238,186,140])*np.clip(hell,.55,1.05)*kalt
+    # Weiter schmelzen: Stifte verbiegen sich, Kanten verlaufen, der Rand sinkt weich in die Sosse. Glanz und Roeststellen bleiben vom Foto
+    r2=np.random.default_rng(5);H,W=y.shape[:2];wel=lambda r,a:(lambda n:n/n.std()*a)(nd.gaussian_filter(r2.normal(size=(H,W)),r));dy,dx=wel(20,7)+wel(8,2),wel(20,7)+wel(8,2);yy,xx=np.mgrid[0:H,0:W]
+    al=y[...,3]/255;vor=y[...,:3]*al[...,None];vor=np.dstack([nd.map_coordinates(vor[...,i],[yy+dy,xx+dx],order=1) for i in range(3)]);al=nd.map_coordinates(al,[yy+dy,xx+dx],order=1)
+    w=lambda r:np.dstack([nd.gaussian_filter(vor[...,i],r) for i in range(3)])/np.maximum(nd.gaussian_filter(al,r),.02)[...,None]
+    fein=w(.8);weich=w(8);m=weich*.45+w(2.5)*.2+fein*.35;roest=np.clip((fein[...,0]-fein[...,2]-75)/50,0,1)[...,None];m=m*(1-roest)+fein*roest;m=(m-200)*.92+212+np.array([5,1,-3])
+    zu=nd.binary_closing(np.pad(al>.4,20),iterations=8)[20:-20,20:-20].astype(float);neu=np.clip((nd.gaussian_filter(zu,4)+wel(4,.05)-.4)/.3,0,1);rand=np.exp(-nd.distance_transform_edt(neu>.5)/5)[...,None];m=m*(1-rand*.35)+np.array([226,150,96])*rand*.35
+    y=np.dstack([np.clip(m,0,255),neu*245]);kb=neu>.3
+    lab,n=nd.label(nd.binary_closing(np.pad(kb|k,9),iterations=8)[9:-9,9:-9]);o=sorted(nd.find_objects(lab),key=lambda s:-(s[0].stop-s[0].start)*(s[1].stop-s[1].start))[:4];o.sort(key=lambda s:(s[0].start>400,s[1].start))
+    for c,s in enumerate(o):
+        q=np.s_[s[0].start-3:s[0].stop+3,s[1].start-3:s[1].stop+3]
+        for a,e in((x,""),(y,"b")):im=img(a[q]);im.thumbnail((240,240),Image.LANCZOS);shadow(im,16).save(f"{Z}kaese{c}{e}.webp",quality=86)
+        print("fior",im.size)
+fior()
