@@ -1,5 +1,5 @@
 // Kern der Bestellseite: alle Regeln, unabhängig von Cloudflare. "ablage" ist ein einfacher Schlüssel-Wert-Speicher.
-import { ZUTATEN, GETRAENKE, EINSTELLUNGEN, REZEPTE, BIGA, TERMIN, PREISE } from './start.js';
+import { ZUTATEN, GETRAENKE, EINSTELLUNGEN, REZEPTE, umbauen, TERMIN, PREISE } from './start.js';
 
 export const ortszeit = ms => new Date(ms).toLocaleString('sv-SE', { timeZone: 'Europe/Berlin' }).replace(' ', 'T'); // 2026-12-31T17:00:00
 export const inMs = lokal => { const w = Date.parse(lokal.slice(0, 16) + ':00Z'); let t = w; for (let i = 0; i < 2; i++) t = w - (Date.parse(ortszeit(t) + 'Z') - t); return t; };
@@ -19,7 +19,11 @@ const landkarte = k => {
   const n = (v, max) => Array.isArray(v) && v.length <= max ? v : nein('Die Kartendatei stimmt nicht.'), z = v => n(v, 2000).map(x => komma(x, 'Die Kartendatei')), art = (v, re) => muster(v, re, 'Die Kartendatei');
   return { w: ganz(k?.w, 50, 2000, 'Kartenbreite'), h: ganz(k?.h, 50, 2000, 'Kartenhöhe'), flaechen: n(k.flaechen, 300).map(x => [art(x[0], /^(gruen|wasser)$/), z(x[1])]), haeuser: n(k.haeuser, 2000).map(z), wege: n(k.wege, 1000).map(x => [art(x[0], /^(haupt|neben|hof|pfad)$/), z(x[1])]), weg: z(k.weg), gasse: z(k.gasse), namen: n(k.namen, 40).map(x => [text(x[0], 40, 'Ein Straßenname'), ...z(x.slice(1, 4))]), sperre: k.sperre ? z(k.sperre).slice(0, 2) : null };
 };
-const rezept = (r, id) => { const p = (v, max, was) => Math.round(zahl(v, 0, max, was) * 1000) / 1000; return { id, name: text(r?.name, 40, 'Der Name') || nein('Wie soll das Rezept heißen?'), gewicht: Math.round(zahl(r.gewicht, 50, 2000, 'Gewicht pro Teigling') * 100) / 100, wasser: p(r.wasser, 200, 'Wasser'), salz: p(r.salz, 20, 'Salz'), hefe: p(r.hefe, 20, 'Hefe'), art: muster(r.art, /^(frisch|trocken)$/, 'Die Hefe'), auto: r.auto === true, raum: ganz(r.raum, 0, 48, 'Stunden bei Raumtemperatur'), temp: ganz(r.temp, 15, 32, 'Temperatur'), kalt: ganz(r.kalt, 0, 96, 'Stunden im Kühlschrank'), weitere: (Array.isArray(r.weitere) ? r.weitere : []).slice(0, 8).map(w => ({ name: text(w?.name, 28, 'Die Zutat') || nein('Eine Zutat hat keinen Namen.'), p: p(w.p, 200, 'Menge') })), notiz: text(r.notiz, 400, 'Die Notiz'), ...(r.biga ? { auto: false, kalt: 0, biga: { wasser: p(r.biga.wasser, 200, 'Wasser in der Biga'), hefe: p(r.biga.hefe, 20, 'Hefe in der Biga'), std: ganz(r.biga.std, 1, 96, 'Gehzeit der Biga'), ruhe: ganz(r.biga.ruhe, 0, 240, 'Pause nach dem Kneten') } } : {}) }; };
+const rezept = (r, id) => {
+  if (!Array.isArray(r?.schritte) || !r.schritte.length) nein('Das Rezept braucht mindestens einen Schritt.'); if (r.schritte.length > 15) nein('Mehr als 15 Schritte gehen nicht.');
+  const neu = { id, name: text(r.name, 40, 'Der Name') || nein('Wie soll das Rezept heißen?'), notiz: text(r.notiz, 400, 'Die Notiz'), stueck: zahl(r.stueck, 1, 100, 'Für wie viele Pizzen'), schritte: r.schritte.map((s, i) => ({ titel: text(s?.titel, 40, 'Die Überschrift') || nein(`Schritt ${i + 1} braucht noch eine Überschrift.`), text: text(s.text, 400, 'Der Text'), pause: ganz(s.pause ?? 0, 0, 10080, 'Wartezeit'), pt: text(s.pt, 40, 'Der Name der Wartezeit'), zutaten: (Array.isArray(s.zutaten) ? s.zutaten : []).slice(0, 12).map(z => ({ name: text(z?.name, 28, 'Die Zutat') || nein(`Bei Schritt ${i + 1} fehlt der Name einer Zutat.`), g: Math.round(zahl(z.g, 0, 100000, 'Menge') * 1000) / 1000, e: muster(z.e, /^(g|ml|EL|TL|Stück)$/, 'Die Einheit') })) })) };
+  if (!neu.schritte.some(s => s.zutaten.some(z => z.g > 0))) nein('Trag bei mindestens einer Zutat eine Menge ein.'); return neu;
+};
 // Einzelne Wörter im Spruch: i Nummer des Wortes, f fett, u unterstrichen, c Farbe, s eigene Schriftart
 const worte = l => (Array.isArray(l) ? l.slice(0, 50) : []).map(w => ({ i: ganz(w?.i, 0, 89, 'Das Wort'), f: w.f === true, u: w.u === true, c: w.c ? muster(w.c, /^#[0-9a-f]{6}$/i, 'Die Schriftfarbe') : '', ...(w.s ? { s: muster(w.s, /^(archivo|anton|caveat)$/, 'Die Schriftart') } : {}) })).filter(w => w.f || w.u || w.c || w.s);
 // Schrift je Zutat für Name und Spruch: s Schriftart, f fett, u unterstrichen, c eigene Farbe
@@ -56,8 +60,8 @@ export class Hof {
     if (da && !da.bild) Object.assign(da, { bild: neu.bild, aktiv: true }); else if (!stand && !da && !l.some(z => normal(z.name) === 'thunfisch')) { const i = l.findIndex(z => z.id === 'schinken'); l.splice(i < 0 ? l.length : i + 1, 0, neu); } await this.a.put('zutaten', l); return l;
   }
   getraenke() { return this.lies('getraenke', GETRAENKE); }
-  // Das Biga-Rezept kommt genau einmal dazu, auch wenn schon eigene Rezepte gespeichert sind
-  async rezepte() { const q = await this.a.get('rezepte'); if (!q) return structuredClone(REZEPTE); if (!q.stand) { q.stand = 1; q.liste.unshift(structuredClone(BIGA)); await this.a.put('rezepte', q); } return q; }
+  // Stand 2: Rezepte bestehen aus Schritten. Gespeicherte werden einmal umgebaut, davor kommt die Biga genau einmal dazu
+  async rezepte() { const q = await this.a.get('rezepte'); if (!q) return structuredClone(REZEPTE); if ((q.stand || 0) < 2) { q.liste = q.liste.map(umbauen); if (!q.stand) q.liste.unshift(structuredClone(REZEPTE.liste[0])); q.stand = 2; await this.a.put('rezepte', q); } return q; }
   termine() { return this.lies('termine', [TERMIN]); }
   // Einkaufspreise: eigene gehen vor. Ein Richtwert gilt nur, solange die Zutat noch dieselbe Einheit hat. Gäste bekommen sie nie zu sehen.
   async preise() { const r = structuredClone(PREISE); for (const z of await this.zutaten()) if (ZUTATEN.find(y => y.id === z.id)?.einheit !== z.einheit) delete r['z-' + z.id]; return { ...r, ...await this.lies('preise', {}) }; }

@@ -33,10 +33,10 @@ export async function splash(bereit, danach, farbe) {
   // Der Splash läuft immer ganz durch. Antippen beendet ihn nicht, erlaubt dem Handy aber den Ton
   s.onclick = () => ton.erlaube();
   const lg = s.querySelector('.logo'), w = s.querySelector('b');
-  an(lg, [{ transform: 'none', opacity: 1 }, { transform: 'none', opacity: 1, offset: .8, easing: 'ease-in' }, { transform: 'scale(.18)', opacity: 0 }], { duration: 1200 });
-  const sw = an(w, [{ clipPath: 'inset(-10% 50%)' }, { clipPath: 'inset(-10% 0%)' }], { duration: 330, delay: 1160, easing: HOCH });
-  nach(1160).then(() => nach(Math.min(300, Math.max(0, 1160 - (sw.currentTime ?? 1160))))).then(() => ton.spiel('satz'));
-  try { await Promise.all([bereit, nach(2240)]); } catch (f) { weg(); throw f; }
+  an(lg, [{ transform: 'none', opacity: 1 }, { transform: 'none', opacity: 1, offset: .74, easing: 'ease-in' }, { transform: 'scale(.18)', opacity: 0 }], { duration: 900 });
+  const sw = an(w, [{ clipPath: 'inset(-10% 50%)' }, { clipPath: 'inset(-10% 0%)' }], { duration: 300, delay: 860, easing: HOCH });
+  nach(860).then(() => nach(Math.min(300, Math.max(0, 860 - (sw.currentTime ?? 860))))).then(() => ton.spiel('satz'));
+  try { await Promise.all([bereit, nach(1680)]); } catch (f) { weg(); throw f; }
   setTimeout(weg, 5000); // Notbremse: Die Seite geht auf jeden Fall auf
   const span = app.querySelector('#rad span'), big = app.querySelector('.big'); if (!span || !big) return weg();
   span.style.visibility = 'hidden'; const r = span.getBoundingClientRect(), g = r.width, X = r.left + g / 2, Y = r.top + g / 2, H = innerHeight, mx = innerWidth / 2 - X, my = H / 2 - Y, ty = H * .76 - Y, k = 47 / g;

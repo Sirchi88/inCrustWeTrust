@@ -49,12 +49,23 @@ export const EINSTELLUNGEN = {
   anfahrt: { strasse: '', ort: '', hinweis: '', ueber: '', pin: null },
   zahlung: 'Bezahlt wird bar beim Abholen.',
 };
-// Rezepte in Bäckerprozenten (Mehl = 100). Startvorschläge, Dani ändert sie im Pizzarechner.
-const r = (id, name, raum, kalt, notiz) => ({ id, name, gewicht: 250, wasser: 65, salz: 2.8, hefe: .2, art: 'frisch', auto: true, raum, temp: 21, kalt, weitere: [], notiz });
-// biga: Vorteig am Vortag mit dem ganzen Mehl. wasser und hefe darin gehören zum Vorteig, std ist seine Gehzeit, ruhe die Pause nach dem Kneten in Minuten.
-// Was sonst im Rezept steht (wasser, hefe, salz), kommt beim zweiten Schritt in die Knetmaschine, raum ist die Stückgare.
-export const BIGA = { ...r('biga', 'Biga', 4, 0, 'Teig in zwei Schritten, auf 1 kg Pizzamehl für 6 Pizzen.'), gewicht: 285.17, wasser: 17.5, salz: 3, hefe: .2, auto: false, biga: { wasser: 50, hefe: .4, std: 24, ruhe: 0 } };
-export const REZEPTE = { stand: 1, aktiv: 'r48', liste: [BIGA, r('r48', '48 Stunden', 6, 42, 'Lange kalte Gare, viel Geschmack.'), r('r24', 'Über Nacht', 6, 18, 'Am Vorabend kneten, am nächsten Tag backen.'), r('r8', 'Am selben Tag', 8, 0, 'Morgens kneten, abends backen.')] };
+// Rezepte bestehen aus Schritten. Mengen gelten für stueck Pizzen, pause steht in Minuten und heißt pt. Startvorschläge, Dani ändert sie im Rechner.
+const s = (titel, zutaten = [], pause = 0, pt = '', text = '') => ({ titel, text, pause, pt, zutaten: zutaten.map(([name, g, e = 'g']) => ({ name, g, e })) });
+const teig = hefe => [['Mehl', 1000], ['Wasser', 650, 'ml'], ['Frische Hefe', hefe], ['Salz', 28]];
+export const REZEPTE = { stand: 2, aktiv: 'r48', liste: [
+  { id: 'biga', name: 'Biga', notiz: 'Teig in zwei Schritten, auf 1 kg Pizzamehl für 6 Pizzen.', stueck: 6, schritte: [s('Biga ansetzen', [['Mehl', 1000], ['Kaltes Wasser', 500, 'ml'], ['Frische Hefe', 4]], 1440, 'Biga gehen lassen', 'Nur grob mischen, nicht kneten. Dann abdecken.'), s('Ab in die Knetmaschine', [['Wasser', 175, 'ml'], ['Frische Hefe', 2], ['Salz', 30]], 0, '', 'Biga dazu und das Wasser nach und nach.'), s('Teiglinge formen', [], 240, 'Stückgare'), s('Backen')] },
+  { id: 'r48', name: '48 Stunden', notiz: 'Lange kalte Gare, viel Geschmack.', stueck: 6, schritte: [s('Teig kneten', teig(2.3), 2520, 'Im Kühlschrank'), s('Raus aus dem Kühlschrank', [], 360, 'Bei Raumtemperatur'), s('Backen')] },
+  { id: 'r24', name: 'Über Nacht', notiz: 'Am Vorabend kneten, am nächsten Tag backen.', stueck: 6, schritte: [s('Teig kneten', teig(3.3), 1080, 'Im Kühlschrank'), s('Raus aus dem Kühlschrank', [], 360, 'Bei Raumtemperatur'), s('Backen')] },
+  { id: 'r8', name: 'Am selben Tag', notiz: 'Morgens kneten, abends backen.', stueck: 6, schritte: [s('Teig kneten', teig(4.9), 480, 'Bei Raumtemperatur'), s('Backen')] }] };
+// Ältere Rezepte standen in Prozent vom Mehl. Unveränderte Vorschläge kommen neu, eigene werden mit ihren Mengen für 6 Pizzen übernommen
+const hefe = r => { const st = r.raum * 1.14 ** (r.temp - 22) + r.kalt * 1.14 ** (5 - 22) + (r.kalt ? 2 : 0), p = Math.min(3, Math.max(.02, 8.06 * Math.max(1, st) ** -1.44)); return p / (r.art === 'trocken' ? 3 : 1); };
+export const umbauen = r => {
+  if (r.schritte) return r; const neu = REZEPTE.liste.find(x => x.id === r.id); if (neu && r.id !== 'biga' && r.gewicht === 250 && r.wasser === 65 && r.salz === 2.8 && r.auto) return structuredClone({ ...neu, name: r.name, notiz: r.notiz });
+  const H = r.art === 'trocken' ? 'Trockenhefe' : 'Frische Hefe', B = r.biga, h = r.auto ? hefe(r) : r.hefe, w = r.weitere || [], sum = 100 + r.wasser + r.salz + h + (B ? B.wasser + B.hefe : 0) + w.reduce((a, x) => a + x.p, 0), m = 6 * r.gewicht / sum, g = p => { const v = m * p; return v < 20 ? Math.round(v * 10) / 10 : Math.round(v); };
+  const rest = [['Wasser', g(r.wasser), 'ml'], [H, g(h)], ['Salz', g(r.salz)], ...w.map(x => [x.name, g(x.p)])].filter(x => x[1]);
+  return { id: r.id, name: r.name, notiz: r.notiz || '', stueck: 6, schritte: B ? [s('Biga ansetzen', [['Mehl', g(100)], ['Kaltes Wasser', g(B.wasser), 'ml'], [H, g(B.hefe)]], B.std * 60, 'Biga gehen lassen', 'Nur grob mischen, nicht kneten. Dann abdecken.'), s('Ab in die Knetmaschine', rest, B.ruhe, 'Pause', 'Biga dazu und das Wasser nach und nach.'), s('Teiglinge formen', [], r.raum * 60, 'Stückgare'), s('Backen')]
+    : [s('Teig kneten', [['Mehl', g(100)], ...rest], (r.kalt || r.raum) * 60, r.kalt ? 'Im Kühlschrank' : 'Bei Raumtemperatur'), ...(r.kalt && r.raum ? [s('Raus aus dem Kühlschrank', [], r.raum * 60, 'Bei Raumtemperatur')] : []), s('Backen')] };
+};
 export const TERMIN = { id: 'silvester', datum: '2026-12-31', von: '17:00', bis: '21:00', schluss: '2026-12-31T12:00', teiglinge: 30, proSlot: 2, aktiv: true, titel: '' };
 // Ungefähre Einkaufspreise, Richtwerte Ende 2026: Cent je Packung, Inhalt in der Einheit der Zutat. z Zutat, g Getränk, t Teig. Dani passt sie im Admin-Bereich an.
 const e = (p, m) => ({ p, m });

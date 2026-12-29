@@ -1,76 +1,78 @@
-// Pizzarechner: rechnet in Bäckerprozenten (Mehl = 100 %), damit sich jedes Rezept beliebig hoch- und runterrechnen lässt
+// Rechner: Ein Rezept ist eine feste Liste aus Schritten mit Zutaten und Wartezeiten für eine bestimmte Zahl Pizzen.
+// Oben die Anzahl ändern rechnet nur die Anzeige um. Das gespeicherte Rezept ändert sich ausschließlich über „Rezept bearbeiten“.
 import { esc } from './pizza.js';
-const HA = { frisch: 'Frische Hefe', trocken: 'Trockenhefe' };
 export const zahlDe = (v, n = 0) => v.toLocaleString('de-DE', { maximumFractionDigits: n }), lies = v => parseFloat(String(v).replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.'));
 export const menge = (g, e = 'g') => (e === 'g' || e === 'ml') && g >= 1000 ? `${zahlDe(g / 1000, 2)} ${e === 'g' ? 'kg' : 'l'}` : `${zahlDe(g, g < 1 ? 2 : g < 20 ? 1 : 0)} ${e}`;
-// Richtwert: Hefe wirkt je Grad etwa 14 % schneller, doppelte Zeit braucht gut ein Drittel der Hefe. Abgeglichen mit gängigen Tabellen (22 °C: 12 h ca. 0,23 %, 24 h ca. 0,08 % frisch)
-export function hefe(r) { const st = r.raum * 1.14 ** (r.temp - 22) + r.kalt * 1.14 ** (5 - 22) + (r.kalt ? 2 : 0), p = Math.min(3, Math.max(.02, 8.06 * Math.max(1, st) ** -1.44)); return Math.round(p / (r.art === 'trocken' ? 3 : 1) * 1000) / 1000; }
+// Zum Abwiegen: Kilo nur bei glatten Zahlen, sonst genaue Gramm
+const wiege = (g, e) => g >= 1000 && Math.round(g) % 100 ? `${zahlDe(g)} ${e}` : menge(g, e);
+// Schlüssel für Einkauf und Preise. Wasser kommt aus der Leitung
+const schluessel = name => { const k = name.trim().toLowerCase(); return /wasser/.test(k) ? 'wasser' : /salz/.test(k) ? 'salz' : /hefe/.test(k) ? (/trocken/.test(k) ? 'hefe-trocken' : 'hefe-frisch') : /^(pizza)?mehl$/.test(k) ? 'mehl' : name.replace(/[^\p{L}\p{N} .,()&-]/gu, ' ').trim(); };
+const wiegbar = z => z.e === 'g' || z.e === 'ml';
+export const teigling = r => r.schritte.flatMap(s => s.zutaten).filter(wiegbar).reduce((a, z) => a + z.g, 0) / r.stueck;
+// Alles für n Pizzen zusammengezählt, gleiche Zutaten aus mehreren Schritten werden eine Zeile
 export function teig(r, n) {
-  // Biga: Wasser und Hefe aus beiden Schritten zusammen, so stimmen Einkauf und Kosten
-  const h = (r.auto ? hefe(r) : r.hefe) + (r.biga?.hefe || 0), z = [['mehl', 'Mehl', 100], ['wasser', 'Wasser', r.wasser + (r.biga?.wasser || 0)], ['salz', 'Salz', r.salz], ['hefe', HA[r.art], h], ...r.weitere.map((w, i) => ['w' + i, w.name, w.p])], s = z.reduce((a, x) => a + x[2], 0), summe = n * r.gewicht;
-  return { summe, zeilen: z.map(([k, name, p]) => ({ k, name, p, g: summe * p / s })) };
+  const m = new Map(); for (const z of r.schritte.flatMap(s => s.zutaten)) { let k = schluessel(z.name); if (!z.g) continue; if (m.has(k) && m.get(k).e !== z.e) k += ' ' + z.e; const x = m.get(k); x ? x.g += z.g * n / r.stueck : m.set(k, { k, name: z.name, e: z.e, g: z.g * n / r.stueck }); }
+  return { summe: teigling(r) * n, zeilen: [...m.values()] };
 }
 export const aktives = A => A.rezepte.liste.find(r => r.id === A.rezepte.aktiv) || A.rezepte.liste[0];
 
-let R = null, n = 0, offen = {};
-const kern = ({ id, ...r }) => JSON.stringify(r), klon = r => JSON.parse(JSON.stringify(r));
-const hole = (A, pz) => { const a = aktives(A); if (!R || (R.id !== a.id && !R.frei)) R = klon(a); if (!n) n = pz || 6; return A.rezepte.liste.find(r => r.id === R.id); };
-const wann = (t, h) => { const d = new Date(`${t.datum}T${t.von}:00`); d.setTime(d.getTime() - h * 36e5); return `${d.toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'numeric' })} um ${d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}`; };
-const feld = g => zahlDe(g, g < 1 ? 2 : g < 20 ? 1 : 0), stueck = () => zahlDe(n, 1);
-const plan = t => !t ? '' : `<ol class="zp"><li><b>${wann(t, R.raum + R.kalt)}</b>Teig kneten${R.kalt ? ' und ab in den Kühlschrank' : ''}</li>${R.kalt && R.raum ? `<li><b>${wann(t, R.raum)}</b>Raus aus dem Kühlschrank</li>` : ''}<li><b>${wann(t, 0)}</b>Los geht’s mit Backen</li></ol>`;
-// Biga: jede Menge einzeln, dazu die Uhrzeiten rückwärts ab Backbeginn
-const BG = { bw: ['biga', 'wasser'], bh: ['biga', 'hefe'], w: [null, 'wasser'], h: [null, 'hefe'], s: [null, 'salz'] }, ort = k => { const [o, f] = BG[k]; return [o ? R[o] : R, f]; };
-const mehlG = () => teig(R, n).zeilen[0].g, bigaG = k => { const [o, f] = ort(k); return mehlG() * o[f] / 100; };
-const bzeit = () => { const s = R.raum, k = s + R.biga.ruhe / 60; return { a: k + R.biga.std, k, f: s, b: 0 }; };
-const zt = (t, Z, k) => k === 'f' && !R.biga.ruhe ? 'Direkt danach' : wann(t, Z[k]);
-const bschritte = t => { const Z = bzeit(), w = k => t ? `<time data-z="${k}">${zt(t, Z, k)}</time>` : '', fe = (k, name, e, neben = '') => `<div><label for="b-${k}"><b>${name}</b>${neben ? `<small>${neben}</small>` : ''}</label><input id="b-${k}" data-bm="${k}" inputmode="decimal" value="${feld(k === 'mehl' ? mehlG() : bigaG(k))}"><i>${e}</i></div>`, hf = HA[R.art];
-  const rg = (k, name, v, von, bis, schritt, e) => `<div class="pau">${regler(k, name, von, bis, schritt, e, v)}</div>`;
-  return `<ol class="bg"><li><h3>Biga ansetzen</h3>${w('a')}<div class="mg">${fe('mehl', 'Pizzamehl', 'g')}${fe('bw', 'Kaltes Wasser', 'ml')}${fe('bh', hf, 'g')}</div><p class="tipp">Nur grob mischen, nicht kneten. Dann abdecken.</p>${rg('b.std', 'Biga gehen lassen', R.biga.std, 12, 72, 1, 'Std.')}</li>
-    <li><h3>Ab in die Knetmaschine</h3>${w('k')}<p class="tipp">Die Biga und dazu:</p><div class="mg">${fe('w', 'Wasser', 'ml', 'nach und nach')}${fe('h', hf, 'g')}${fe('s', 'Salz', 'g')}${teig(R, n).zeilen.filter(z => /^w\d/.test(z.k)).map(z => `<div><label for="m-${z.k}"><b>${esc(z.name)}</b></label><input id="m-${z.k}" data-bm="${z.k}" inputmode="decimal" value="${feld(z.g)}"><i>g</i><button data-wx="${z.k.slice(1)}" aria-label="${esc(z.name)} entfernen">×</button></div>`).join('')}</div>${rg('b.ruhe', 'Pause nach dem Kneten', R.biga.ruhe, 0, 120, 5, 'Min.')}</li>
-    <li><h3>Teiglinge formen</h3>${w('f')}<p class="tipp"><b data-tl>${tlText()}</b></p>${rg('raum', 'Stückgare', R.raum, 0, 48, 1, 'Std.')}</li><li><h3>Backen</h3>${w('b')}</li></ol>`; };
-const tlText = () => `${stueck()} Teiglinge zu je ${zahlDe(R.gewicht)} g`;
-const regler = (k, name, von, bis, schritt, e, v = R[k]) => `<label class="rg"><span>${name}</span><output data-o="${k}">${zahlDe(v, 1)} ${e}</output><input type="range" data-r="${k}" data-e="${e}" min="${von}" max="${bis}" step="${schritt}" value="${v}"></label>`;
+let id = null, n = 0, gw = 0; const klon = r => JSON.parse(JSON.stringify(r));
+const wann = (t, min) => { const d = new Date(`${t.datum}T${t.von}:00`); d.setTime(d.getTime() - min * 6e4); return `${d.toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'numeric' })} um ${d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}`; };
+const dauer = m => [m >= 60 ? `${Math.floor(m / 60)} Std.` : '', m % 60 ? `${m % 60} Min.` : ''].filter(Boolean).join(' ');
+const faktor = r => n / r.stueck * (gw ? gw / teigling(r) : 1);
 export function rechner(A, t, pz) {
-  const alt = hole(A, pz), T = teig(R, n), neu = !alt || kern(alt) !== kern(R), auf = k => `data-auf="${k}" ${offen[k] ? 'open' : ''}`;
-  return `<div class="rz" role="group" aria-label="Rezepte">${A.rezepte.liste.map(r => `<button data-rz="${esc(r.id)}" aria-pressed="${r.id === R.id}">${esc(r.name)}</button>`).join('')}<button data-re="tippen">+ Eigenes</button></div>
-    <section class="rk dunkel"><div class="gz"><button data-n="-1" aria-label="Eine Pizza weniger">−</button><label><input id="rn" inputmode="decimal" value="${stueck()}" aria-label="Anzahl Pizzen"><span>Pizzen</span></label><button data-n="1" aria-label="Eine Pizza mehr">+</button></div>
-      <div class="gz kl"><button data-gw="-10" aria-label="Teigling 10 Gramm leichter">−</button><label><input id="rg" inputmode="numeric" value="${zahlDe(R.gewicht)}" aria-label="Gewicht pro Teigling"><span>g pro Teigling</span></label><button data-gw="10" aria-label="Teigling 10 Gramm schwerer">+</button></div>
-      ${t ? `<div class="kn">${pz ? `<button data-set="${pz}">Bestellt: ${pz}</button>` : ''}<button data-set="${t.teiglinge}">Alle Teiglinge: ${t.teiglinge}</button></div>` : ''}</section>
-    ${R.biga ? `<section class="rk"><h2>${esc(R.name || 'Dein Teig')}</h2>${R.notiz ? `<p class="no">${esc(R.notiz)}</p>` : ''}${bschritte(t)}<div class="mg"><div class="su"><span>Teig zusammen</span><b id="rs">${menge(T.summe)}</b></div></div><p class="tipp">Wasser, Hefe und Salz änderst du einzeln, das Mehl bleibt dabei gleich. Änderst du das Mehl, rechnet sich alles mit.</p><div class="kn">${Object.entries(HA).map(([k, v]) => `<button data-ha="${k}" class="${R.art === k ? 'v' : ''}">${v}</button>`).join('')}</div><button class="link" data-re="zutat">Weitere Zutat in den Teig</button></section>` : `<section class="rk"><h2>${esc(R.name || 'Dein Teig')}</h2>${R.notiz ? `<p class="no">${esc(R.notiz)}</p>` : ''}<div class="mg">${T.zeilen.map(z => `<div><label for="m-${z.k}"><b>${esc(z.name)}</b><small data-p="${z.k}">${zahlDe(z.p, z.p < 1 ? 2 : 1)} %</small></label><input id="m-${z.k}" data-m="${z.k}" inputmode="decimal" value="${feld(z.g)}"><i>g</i>${z.k[0] === 'w' && z.k !== 'wasser' ? `<button data-wx="${z.k.slice(1)}" aria-label="${esc(z.name)} entfernen">×</button>` : ''}</div>`).join('')}<div class="su"><span>Teig zusammen</span><b id="rs">${menge(T.summe)}</b></div></div>
-      <p class="tipp">Du hast nur 1 kg Mehl? Schreib 1000 ins Feld. Alles andere rechnet sich mit.</p><button class="link" data-re="zutat">Weitere Zutat in den Teig</button></section>
-    <details class="rk" ${auf('teig')}><summary>Teig einstellen</summary>${regler('wasser', 'Wasser', 50, 85, .5, '%')}${regler('salz', 'Salz', 0, 4, .1, '%')}</details>
-    <details class="rk" ${auf('zeit')}><summary>Gehzeit und Hefe</summary><div class="kn">${Object.entries(HA).map(([k, v]) => `<button data-ha="${k}" class="${R.art === k ? 'v' : ''}">${v}</button>`).join('')}</div>${regler('raum', 'Bei Raumtemperatur', 0, 48, 1, 'Std.')}${regler('temp', 'Raumtemperatur', 15, 32, 1, '°C')}${regler('kalt', 'Im Kühlschrank', 0, 96, 1, 'Std.')}
-      <div class="au"><span><b>Hefe automatisch</b><small>Richtwert aus Zeit und Temperatur. Jede Hefe und jeder Kühlschrank ist etwas anders.</small></span><button class="sch" role="switch" aria-checked="${R.auto}" aria-label="Hefe automatisch berechnen" data-ha-auto></button></div>${R.auto ? '' : `<label class="feld">Hefe in Prozent vom Mehl<input id="rh" inputmode="decimal" value="${zahlDe(R.hefe, 3)}"></label>`}<div id="rp">${plan(t)}</div></details>`}
+  const r = aktives(A); if (id !== r.id) { id = r.id; n = r.stueck; gw = 0; } const f = faktor(r), g = teigling(r), rest = i => r.schritte.slice(i).reduce((a, s) => a + s.pause, 0);
+  return `<div class="rz" role="group" aria-label="Rezepte">${A.rezepte.liste.map(x => `<button data-rz="${esc(x.id)}" aria-pressed="${x.id === r.id}">${esc(x.name)}</button>`).join('')}<button data-re="neu">+ Neues Rezept</button></div>
+    <section class="rk dunkel"><div class="gz"><button data-n="-1" aria-label="Eine Pizza weniger">−</button><label><input id="rn" inputmode="decimal" value="${zahlDe(n, 1)}" aria-label="Anzahl Pizzen"><span>Pizzen</span></label><button data-n="1" aria-label="Eine Pizza mehr">+</button></div>
+      ${g ? `<div class="gz kl"><button data-gw="-10" aria-label="Teigling 10 Gramm leichter">−</button><label><input id="rg" inputmode="numeric" value="${zahlDe(gw || g)}" aria-label="Gewicht pro Teigling"><span>g pro Teigling</span></label><button data-gw="10" aria-label="Teigling 10 Gramm schwerer">+</button></div>` : ''}
+      <div class="kn"><button data-re="grund">Wie im Rezept: ${zahlDe(r.stueck, 1)}</button>${t && pz ? `<button data-set="${pz}">Bestellt: ${pz}</button>` : ''}${t ? `<button data-set="${t.teiglinge}">Alle: ${t.teiglinge}</button>` : ''}</div></section>
+    <section class="rk"><div class="rt_"><h2>${esc(r.name)}</h2><button data-re="aendern">Bearbeiten</button></div>${r.notiz ? `<p class="no">${esc(r.notiz)}</p>` : ''}
+      <ol class="bg">${r.schritte.map((s, i) => `<li><h3>${esc(s.titel)}</h3>${t && rest(0) ? `<time>${i && !r.schritte[i - 1].pause ? 'Direkt danach' : wann(t, rest(i))}</time>` : ''}${s.zutaten.length ? `<div class="mg fe">${s.zutaten.map(z => `<div><span>${esc(z.name)}</span><b data-g="${z.g}" data-e="${esc(z.e)}">${wiege(z.g * f, z.e)}</b></div>`).join('')}</div>` : ''}${s.text ? `<p class="tx">${esc(s.text)}</p>` : ''}${s.pause ? `<div class="pau"><span>${esc(s.pt || 'Pause')}</span><b>${dauer(s.pause)}</b></div>` : ''}</li>`).join('')}</ol>
+      ${g ? `<div class="mg"><div class="su"><span>Teig zusammen</span><b data-g="${g * r.stueck}" data-e="g">${wiege(g * r.stueck * f, 'g')}</b></div></div>` : ''}</section>
     <section class="rk"><h2>Auf jede Pizza</h2><div class="mg be">${A.zutaten.filter(z => z.fix || z.muss).map(z => `<div><span><b>${esc(z.name)}</b><small>${menge(z.menge, z.einheit)} pro Pizza</small></span><b data-b="${z.menge}" data-e="${esc(z.einheit)}">${menge(z.menge * n, z.einheit)}</b></div>`).join('')}</div></section>
-    <div class="kn sp"><button class="v" data-re="sichern" ${neu && alt ? '' : 'hidden'}>Änderungen speichern</button><button data-re="neu">Als neues Rezept speichern</button>${alt && A.rezepte.liste.length > 1 ? '<button data-re="weg">Rezept löschen</button>' : ''}</div>`;
+    <div class="kn sp"><button class="v" data-re="aendern">Rezept bearbeiten</button><button data-re="kopie">Kopie zum Testen</button></div>`;
 }
-const frisch = (el, x, alt) => {
-  const T = teig(R, n), q = s => el.querySelector(s); for (const z of T.zeilen) { const i = q(`[data-m="${z.k}"]`); if (i && i !== x) i.value = feld(z.g); const p = q(`[data-p="${z.k}"]`); if (p) p.textContent = zahlDe(z.p, z.p < 1 ? 2 : 1) + ' %'; }
-  if (R.biga) { el.querySelectorAll('[data-bm]').forEach(i => { const k = i.dataset.bm; if (i !== x) i.value = feld(k === 'mehl' ? mehlG() : BG[k] ? bigaG(k) : T.zeilen.find(z => z.k === k).g); }); q('[data-tl]').textContent = tlText(); }
-  q('#rs').textContent = menge(T.summe); if (q('#rn') !== x) q('#rn').value = stueck(); if (q('#rg') !== x) q('#rg').value = zahlDe(R.gewicht); el.querySelectorAll('[data-b]').forEach(b => { b.textContent = menge(b.dataset.b * n, b.dataset.e); }); q('[data-re=sichern]').hidden = !alt || kern(alt) === kern(R);
-};
-export function eingabe(el, x, A, t) {
-  const v = lies(x.value), d = x.dataset, alt = A.rezepte.liste.find(r => r.id === R?.id); if (!R || !Number.isFinite(v)) return;
-  if (d.r && R.biga) { d.r.startsWith('b.') ? R.biga[d.r.slice(2)] = v : R[d.r] = v; el.querySelector(`[data-o="${d.r}"]`).textContent = `${zahlDe(v, 1)} ${d.e}`; if (t) { const Z = bzeit(); el.querySelectorAll('[data-z]').forEach(z => { z.textContent = zt(t, Z, z.dataset.z); }); } }
-  else if (d.r) { R[d.r] = v; el.querySelector(`[data-o="${d.r}"]`).textContent = `${zahlDe(v, 1)} ${d.e}`; el.querySelector('#rp').innerHTML = plan(t); }
-  else if (x.id === 'rn' && v > 0 && v <= 500) n = v; else if (x.id === 'rg' && v >= 50 && v <= 2000) R.gewicht = Math.round(v); else if (x.id === 'rh' && v >= 0 && v <= 10) R.hefe = v;
-  // Biga: Mehl rechnet alles um, jede andere Menge ändert nur das Rezept. Der Teigling wird dann schwerer oder leichter
-  else if (d.bm === 'mehl' && v > 0) n = Math.min(500, n * v / mehlG());
-  else if (d.bm && d.bm !== 'mehl' && v >= 0) { const m = mehlG(), q = rund(v / m * 100), g = R.gewicht, sum = () => teig(R, 1).zeilen.reduce((a, z) => a + z.p, 0); if (q > (d.bm === 'bh' || d.bm === 'h' || d.bm === 's' ? 20 : 200)) return; const vor = sum(); if (BG[d.bm]) { const [o, f] = ort(d.bm); o[f] = q; } else R.weitere[+d.bm.slice(1)].p = q; R.gewicht = Math.max(50, Math.min(2000, Math.round(g * sum() / vor * 1000) / 1000)); }
-  else if (d.m && v > 0) { const z = teig(R, n).zeilen.find(y => y.k === d.m); if (z?.g) n = Math.min(500, n * v / z.g); } else return;
-  frisch(el, x, alt);
+export function eingabe(el, x, A) {
+  const v = lies(x.value), r = aktives(A); if (!Number.isFinite(v)) return; if (x.id === 'rn' && v > 0 && v <= 500) n = v; else if (x.id === 'rg' && v >= 50 && v <= 2000) gw = v; else return;
+  const f = faktor(r); el.querySelectorAll('[data-g]').forEach(b => { b.textContent = wiege(b.dataset.g * f, b.dataset.e); }); el.querySelectorAll('[data-b]').forEach(b => { b.textContent = menge(b.dataset.b * n, b.dataset.e); });
 }
-export const klappe = d => { offen[d.dataset.auf] = d.open; };
-const num = (f, k, was, max) => { const v = lies(f[k] || '0'); if (!Number.isFinite(v) || v < 0 || v > max) throw Error(`${was} stimmt nicht.`); return v; }, rund = v => Math.round(v * 1000) / 1000;
-export async function klick(b, { A, api, tu, mal, maske, frage, melde }) {
-  const d = b.dataset, da = r => { R = klon(r); }, sende = async (r, alt) => { const x = await api('admin/rezept', { rezept: { ...r, id: alt } }); da(x.rezepte.liste.find(y => y.id === x.rezepte.aktiv)); return x; };
-  if (d.rz) { const x = await tu('rezept-aktiv', { id: d.rz }); if (x) { da(aktives(x)); mal(); } return; }
-  if (d.n) n = Math.max(1, Math.min(500, (+d.n > 0 ? Math.floor(n + 1e-6) : Math.ceil(n - 1e-6)) + +d.n)); else if (d.gw) R.gewicht = Math.max(50, Math.min(2000, Math.round(R.gewicht) + +d.gw)); else if (d.set) n = Math.max(1, +d.set); else if (d.ha) { if (d.ha !== R.art) { const f = d.ha === 'trocken' ? 1 / 3 : 3; R.hefe = rund(R.hefe * f); if (R.biga) R.biga.hefe = rund(R.biga.hefe * f); R.art = d.ha; } } else if ('haAuto' in d) { R.hefe = R.auto ? hefe(R) : R.hefe; R.auto = !R.auto; } else if (d.wx) R.weitere.splice(+d.wx, 1);
-  else if (d.re === 'sichern') { const x = await tu('rezept', { rezept: R }); if (x) { da(aktives(x)); mal(); melde('Rezept gespeichert.'); } return; }
-  else if (d.re === 'weg') { if (await frage('Rezept löschen?', `„${R.name}“ ist dann weg.`, 'Löschen')) { const x = await tu('rezept-loeschen', { id: R.id }); if (x) { da(aktives(x)); mal(); } } return; }
-  else if (d.re === 'neu') return maske('Rezept speichern', `<label class="feld">Name<input name="name" required maxlength="40" placeholder="Zum Beispiel: Silvester-Teig"></label><label class="feld">Notiz (muss nicht sein)<textarea name="notiz" rows="3" maxlength="400">${esc(R.notiz)}</textarea></label>`, f => sende({ ...R, name: f.name, notiz: f.notiz }));
-  else if (d.re === 'zutat') return maske('Weitere Zutat', `<label class="feld">Name<input name="name" required maxlength="28" placeholder="Zum Beispiel: Olivenöl"></label><label class="feld">Gramm für ${stueck()} Pizzen<input name="g" required inputmode="decimal"></label>`, async f => { const g = num(f, 'g', 'Die Menge', 1e5), T = teig(R, n); if (g >= T.summe / 2) throw Error('Das ist zu viel für diesen Teig.'); if (!g) throw Error('Wie viel Gramm sollen es sein?'); if (R.weitere.length >= 8) throw Error('Mehr als 8 weitere Zutaten gehen nicht.'); if (R.biga) { R.weitere.push({ name: f.name.trim(), p: rund(g / mehlG() * 100) }); R.gewicht = Math.min(2000, Math.round((R.gewicht + g / n) * 1000) / 1000); return A; } R.weitere.push({ name: f.name.trim(), p: rund(g * T.zeilen.reduce((a, z) => a + z.p, 0) / (T.summe - g)) }); return A; });
-  else if (d.re === 'tippen') return maske('Eigenes Rezept', `<p>Tipp einfach die Mengen ab, wie sie im Rezept stehen. Danach rechnest du es auf jede Zahl um.</p><label class="feld">Name<input name="name" required maxlength="40"></label><label class="feld">Für wie viele Pizzen?<input name="st" required inputmode="decimal" value="4"></label><div class="zwo">${[['mehl', 'Mehl'], ['wasser', 'Wasser'], ['salz', 'Salz'], ['hefe', 'Hefe'], ['oel', 'Olivenöl'], ['zucker', 'Zucker']].map(([k, v]) => `<label class="feld">${v} in g<input name="${k}" inputmode="decimal" ${k === 'mehl' || k === 'wasser' ? 'required' : ''}></label>`).join('')}</div><label class="feld">Welche Hefe?<select name="art"><option value="frisch">Frische Hefe</option><option value="trocken">Trockenhefe</option></select></label><label class="feld">Notiz (muss nicht sein)<textarea name="notiz" rows="3" maxlength="400"></textarea></label>`,
-    async f => { const m = num(f, 'mehl', 'Das Mehl', 1e5), s = num(f, 'st', 'Die Anzahl', 500); if (!m || !s) throw Error('Mehl und Anzahl brauche ich mindestens.'); const p = k => rund(num(f, k, 'Eine Menge', 1e5) / m * 100), g = ['mehl', 'wasser', 'salz', 'hefe', 'oel', 'zucker'].reduce((a, k) => a + num(f, k, 'Eine Menge', 1e5), 0); const x = await sende({ name: f.name, notiz: f.notiz, gewicht: Math.round(g / s * 100) / 100, wasser: p('wasser'), salz: p('salz'), hefe: p('hefe'), art: f.art, auto: false, raum: 24, temp: 21, kalt: 0, weitere: [['Olivenöl', p('oel')], ['Zucker', p('zucker')]].filter(y => y[1]).map(([name, q]) => ({ name, p: q })) }); n = s; return x; });
+export async function klick(b, { A, api, tu, mal, maske, frage }) {
+  const d = b.dataset, r = aktives(A);
+  if (d.rz) { id = null; if (d.rz === r.id) return mal(); return void await tu('rezept-aktiv', { id: d.rz }); }
+  if (d.n) n = Math.max(1, Math.min(500, (+d.n > 0 ? Math.floor(n + 1e-6) : Math.ceil(n - 1e-6)) + +d.n)); else if (d.gw) gw = Math.max(50, Math.min(2000, Math.round(gw || teigling(r)) + +d.gw)); else if (d.set) n = Math.max(1, +d.set); else if (d.re === 'grund') { n = r.stueck; gw = 0; }
+  else if (d.re === 'aendern') return bearbeite(r, 'Rezept bearbeiten', { A, api, tu, maske, frage });
+  else if (d.re === 'kopie') return bearbeite({ ...klon(r), id: undefined, name: `${r.name} 2`.slice(0, 40) }, 'Kopie zum Testen', { A, api, tu, maske, frage });
+  else if (d.re === 'neu') return bearbeite({ name: '', notiz: '', stueck: 6, schritte: [{ titel: 'Teig kneten', text: '', pause: 0, pt: '', zutaten: [['Mehl', 'g'], ['Wasser', 'ml'], ['Frische Hefe', 'g'], ['Salz', 'g']].map(([name, e]) => ({ name, g: '', e })) }, { titel: 'Teiglinge formen', text: '', pause: 0, pt: 'Stückgare', zutaten: [] }, { titel: 'Backen', text: '', pause: 0, pt: '', zutaten: [] }] }, 'Neues Rezept', { A, api, tu, maske, frage });
   else return; mal();
+}
+
+/* Rezept bearbeiten: jeder Schritt mit Überschrift, Zutaten, Text und Wartezeit frei änderbar */
+const EINH = ['g', 'ml', 'EL', 'TL', 'Stück'], feldZahl = v => v === '' ? '' : String(v).replace('.', ',');
+function bearbeite(r, titel, { A, api, tu, maske, frage }) {
+  const W = klon(r); for (const s of W.schritte) { const h = s.pause && s.pause % 30 === 0; s.pz = s.pause ? feldZahl(h ? s.pause / 60 : s.pause) : ''; s.pe = s.pause && !h ? 'm' : 'h'; for (const z of s.zutaten) z.g = feldZahl(z.g); } W.stueck = feldZahl(W.stueck);
+  const vorher = JSON.stringify(W), opt = (l, w) => l.map(([k, t]) => `<option value="${k}" ${k === w ? 'selected' : ''}>${t}</option>`).join('');
+  const zeile = (z, i, j) => `<div class="zz"><input data-i="${i}" data-j="${j}" data-f="name" value="${esc(z.name)}" maxlength="28" placeholder="Zutat" aria-label="Zutat"><input data-i="${i}" data-j="${j}" data-f="g" value="${esc(z.g)}" inputmode="decimal" placeholder="0" aria-label="Menge"><select data-i="${i}" data-j="${j}" data-f="e" aria-label="Einheit">${opt(EINH.map(e => [e, e]), z.e)}</select><button type="button" data-tu="zweg" data-i="${i}" data-j="${j}" aria-label="Zutat entfernen">×</button></div>`;
+  const schritt = (s, i, l) => `<section class="se"><header><b>${i + 1}</b><input data-i="${i}" data-f="titel" value="${esc(s.titel)}" maxlength="40" placeholder="Überschrift" aria-label="Überschrift von Schritt ${i + 1}"></header>${s.zutaten.map((z, j) => zeile(z, i, j)).join('')}<button type="button" class="plus" data-tu="zneu" data-i="${i}">+ Zutat</button><label class="feld">Was ist zu tun? (muss nicht sein)<textarea data-i="${i}" data-f="text" rows="2" maxlength="400">${esc(s.text)}</textarea></label>
+    <div class="pz2"><label class="feld">Danach warten<input data-i="${i}" data-f="pz" value="${esc(s.pz)}" inputmode="decimal" placeholder="0"></label><label class="feld"><select data-i="${i}" data-f="pe" aria-label="Stunden oder Minuten">${opt([['h', 'Stunden'], ['m', 'Minuten']], s.pe)}</select></label></div><label class="feld">Name der Wartezeit<input data-i="${i}" data-f="pt" value="${esc(s.pt)}" maxlength="40" placeholder="Zum Beispiel: Stückgare"></label>
+    <div class="sk"><button type="button" data-tu="hoch" data-i="${i}" ${i ? '' : 'disabled'}>↑ Hoch</button><button type="button" data-tu="runter" data-i="${i}" ${i < l - 1 ? '' : 'disabled'}>↓ Runter</button><button type="button" class="rot" data-tu="sweg" data-i="${i}" ${l > 1 ? '' : 'disabled'}>Löschen</button></div></section>`;
+  maske(titel, `<label class="feld">Name<input data-f="name" value="${esc(W.name)}" maxlength="40" placeholder="Zum Beispiel: Silvester-Teig"></label><label class="feld">Mengen gelten für so viele Pizzen<input data-f="stueck" value="${esc(W.stueck)}" inputmode="decimal"></label><label class="feld">Notiz (muss nicht sein)<textarea data-f="notiz" rows="2" maxlength="400">${esc(W.notiz)}</textarea></label><h3>Schritte</h3><div id="sl"></div><button type="button" class="neu" data-tu="sneu">+ Schritt</button>${W.id && A.rezepte.liste.length > 1 ? '<div class="kn"><button type="button" class="rot" data-tu="weg">Ganzes Rezept löschen</button></div>' : ''}`,
+    async () => {
+      const zahl = (v, was, max) => { const x = String(v).trim() ? lies(v) : 0; if (!Number.isFinite(x) || x < 0 || x > max) throw Error(`${was} stimmt nicht.`); return x; };
+      const neu = { id: W.id, name: W.name.trim(), notiz: W.notiz, stueck: zahl(W.stueck, 'Die Zahl der Pizzen', 100), schritte: W.schritte.map((s, i) => ({ titel: s.titel.trim(), text: s.text, pt: s.pt, pause: Math.round(zahl(s.pz, `Die Wartezeit bei Schritt ${i + 1}`, 1e4) * (s.pe === 'h' ? 60 : 1)), zutaten: s.zutaten.filter(z => z.name.trim() || String(z.g).trim()).map(z => ({ name: z.name.trim(), e: z.e, g: zahl(z.g, `${z.name.trim() || 'Eine Menge'} bei Schritt ${i + 1}`, 1e5) })) })) };
+      const x = await api('admin/rezept', { rezept: neu }); id = null; return x;
+    }, d => {
+      const sl = d.querySelector('#sl'), mal = () => { sl.innerHTML = W.schritte.map((s, i) => schritt(s, i, W.schritte.length)).join(''); }; mal(); d.classList.add('rez');
+      const merk = e => { const { i, j, f } = e.target.dataset; if (!f) return; (j !== undefined ? W.schritte[i].zutaten[j] : i !== undefined ? W.schritte[i] : W)[f] = e.target.value; }; d.addEventListener('input', merk); d.addEventListener('change', merk);
+      // Eingabetaste soll nicht aus Versehen speichern
+      d.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); e.target.blur(); } });
+      const zu = async () => { if (JSON.stringify(W) === vorher || await frage('Änderungen verwerfen?', 'Du hast noch nicht gespeichert.', 'Verwerfen')) d.close(); }; d.querySelector('[data-ab]').onclick = zu; d.addEventListener('cancel', e => { e.preventDefault(); zu(); });
+      d.addEventListener('click', async e => {
+        const b = e.target.closest('[data-tu]'); if (!b) return; const i = +b.dataset.i, l = W.schritte, w = b.dataset.tu; let hin;
+        if (w === 'zneu') { if (l[i].zutaten.length >= 12) return; l[i].zutaten.push({ name: '', g: '', e: 'g' }); hin = `[data-i="${i}"][data-j="${l[i].zutaten.length - 1}"][data-f=name]`; } else if (w === 'zweg') l[i].zutaten.splice(+b.dataset.j, 1);
+        else if (w === 'sneu') { if (l.length >= 15) return; l.push({ titel: '', text: '', pt: '', pz: '', pe: 'h', pause: 0, zutaten: [] }); hin = `[data-i="${l.length - 1}"][data-f=titel]`; }
+        else if (w === 'hoch' || w === 'runter') { const j = i + (w === 'hoch' ? -1 : 1); [l[i], l[j]] = [l[j], l[i]]; } else if (w === 'sweg') { const s = l[i]; if ((s.titel || s.text || s.zutaten.length) && !await frage('Schritt löschen?', `„${s.titel || 'Ohne Überschrift'}“ verschwindet aus dem Rezept.`, 'Löschen')) return; l.splice(i, 1); }
+        else if (w === 'weg') { if (await frage('Rezept löschen?', `„${r.name}“ ist dann weg.`, 'Löschen')) { d.close(); id = null; tu('rezept-loeschen', { id: W.id }); } return; }
+        mal(); if (hin) sl.querySelector(hin)?.focus();
+      });
+    });
 }
