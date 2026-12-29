@@ -51,7 +51,7 @@ const kalender = u => {
   const d = u.searchParams.get('d') || '', t = u.searchParams.get('t') || ''; if (!/^\d{4}-\d\d-\d\d$/.test(d) || !/^\d\d:\d\d$/.test(t)) return new Response('Nicht gefunden', { status: 404 });
   const a = d.replaceAll('-', '') + 'T' + t.replace(':', '') + '00';
   const z = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//In Crust We Trust//Hof-Pizza//DE', 'BEGIN:VTIMEZONE', 'TZID:Europe/Berlin', 'BEGIN:DAYLIGHT', 'TZOFFSETFROM:+0100', 'TZOFFSETTO:+0200', 'DTSTART:19700329T020000', 'RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=-1SU', 'END:DAYLIGHT', 'BEGIN:STANDARD', 'TZOFFSETFROM:+0200', 'TZOFFSETTO:+0100', 'DTSTART:19701025T030000', 'RRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU', 'END:STANDARD', 'END:VTIMEZONE',
-    'BEGIN:VEVENT', `UID:${a}@hof-pizza`, `DTSTAMP:${new Date().toISOString().replace(/[-:]|\.\d+/g, '')}`, `DTSTART;TZID=Europe/Berlin:${a}`, 'DURATION:PT10M', 'SUMMARY:Pizza abholen bei Dani', 'DESCRIPTION:Abholcode nicht vergessen!', 'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:Pizza!', 'TRIGGER:-PT30M', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'];
+    'BEGIN:VEVENT', `UID:${a}@hof-pizza`, `DTSTAMP:${new Date().toISOString().replace(/[-:]|\.\d+/g, '')}`, `DTSTART;TZID=Europe/Berlin:${a}`, ...(u.searchParams.get('ab') ? ['DURATION:PT3H', 'SUMMARY:Pizza bei Dani'] : ['DURATION:PT10M', 'SUMMARY:Pizza abholen bei Dani']), 'DESCRIPTION:Abholcode nicht vergessen!', 'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:Pizza!', 'TRIGGER:-PT30M', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'];
   return new Response(z.join('\r\n') + '\r\n', { headers: { 'content-type': 'text/calendar; charset=utf-8', 'content-disposition': 'inline; filename="pizza.ics"' } });
 };
 

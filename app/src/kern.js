@@ -1,5 +1,5 @@
 // Kern der Bestellseite: alle Regeln, unabhängig von Cloudflare. "ablage" ist ein einfacher Schlüssel-Wert-Speicher.
-import { ZUTATEN, GETRAENKE, EINSTELLUNGEN, REZEPTE, TERMIN, PREISE } from './start.js';
+import { ZUTATEN, GETRAENKE, EINSTELLUNGEN, REZEPTE, BIGA, TERMIN, PREISE } from './start.js';
 
 export const ortszeit = ms => new Date(ms).toLocaleString('sv-SE', { timeZone: 'Europe/Berlin' }).replace(' ', 'T'); // 2026-12-31T17:00:00
 export const inMs = lokal => { const w = Date.parse(lokal.slice(0, 16) + ':00Z'); let t = w; for (let i = 0; i < 2; i++) t = w - (Date.parse(ortszeit(t) + 'Z') - t); return t; };
@@ -19,7 +19,7 @@ const landkarte = k => {
   const n = (v, max) => Array.isArray(v) && v.length <= max ? v : nein('Die Kartendatei stimmt nicht.'), z = v => n(v, 2000).map(x => komma(x, 'Die Kartendatei')), art = (v, re) => muster(v, re, 'Die Kartendatei');
   return { w: ganz(k?.w, 50, 2000, 'Kartenbreite'), h: ganz(k?.h, 50, 2000, 'Kartenhöhe'), flaechen: n(k.flaechen, 300).map(x => [art(x[0], /^(gruen|wasser)$/), z(x[1])]), haeuser: n(k.haeuser, 2000).map(z), wege: n(k.wege, 1000).map(x => [art(x[0], /^(haupt|neben|hof|pfad)$/), z(x[1])]), weg: z(k.weg), gasse: z(k.gasse), namen: n(k.namen, 40).map(x => [text(x[0], 40, 'Ein Straßenname'), ...z(x.slice(1, 4))]), sperre: k.sperre ? z(k.sperre).slice(0, 2) : null };
 };
-const rezept = (r, id) => { const p = (v, max, was) => Math.round(zahl(v, 0, max, was) * 1000) / 1000; return { id, name: text(r?.name, 40, 'Der Name') || nein('Wie soll das Rezept heißen?'), gewicht: Math.round(zahl(r.gewicht, 50, 2000, 'Gewicht pro Teigling') * 100) / 100, wasser: p(r.wasser, 200, 'Wasser'), salz: p(r.salz, 20, 'Salz'), hefe: p(r.hefe, 20, 'Hefe'), art: muster(r.art, /^(frisch|trocken)$/, 'Die Hefe'), auto: r.auto === true, raum: ganz(r.raum, 0, 48, 'Stunden bei Raumtemperatur'), temp: ganz(r.temp, 15, 32, 'Temperatur'), kalt: ganz(r.kalt, 0, 96, 'Stunden im Kühlschrank'), weitere: (Array.isArray(r.weitere) ? r.weitere : []).slice(0, 8).map(w => ({ name: text(w?.name, 28, 'Die Zutat') || nein('Eine Zutat hat keinen Namen.'), p: p(w.p, 200, 'Menge') })), notiz: text(r.notiz, 400, 'Die Notiz') }; };
+const rezept = (r, id) => { const p = (v, max, was) => Math.round(zahl(v, 0, max, was) * 1000) / 1000; return { id, name: text(r?.name, 40, 'Der Name') || nein('Wie soll das Rezept heißen?'), gewicht: Math.round(zahl(r.gewicht, 50, 2000, 'Gewicht pro Teigling') * 100) / 100, wasser: p(r.wasser, 200, 'Wasser'), salz: p(r.salz, 20, 'Salz'), hefe: p(r.hefe, 20, 'Hefe'), art: muster(r.art, /^(frisch|trocken)$/, 'Die Hefe'), auto: r.auto === true, raum: ganz(r.raum, 0, 48, 'Stunden bei Raumtemperatur'), temp: ganz(r.temp, 15, 32, 'Temperatur'), kalt: ganz(r.kalt, 0, 96, 'Stunden im Kühlschrank'), weitere: (Array.isArray(r.weitere) ? r.weitere : []).slice(0, 8).map(w => ({ name: text(w?.name, 28, 'Die Zutat') || nein('Eine Zutat hat keinen Namen.'), p: p(w.p, 200, 'Menge') })), notiz: text(r.notiz, 400, 'Die Notiz'), ...(r.biga ? { auto: false, kalt: 0, biga: { wasser: p(r.biga.wasser, 200, 'Wasser in der Biga'), hefe: p(r.biga.hefe, 20, 'Hefe in der Biga'), std: ganz(r.biga.std, 1, 96, 'Gehzeit der Biga'), ruhe: ganz(r.biga.ruhe, 0, 240, 'Pause nach dem Kneten') } } : {}) }; };
 // Einzelne Wörter im Spruch: i Nummer des Wortes, f fett, u unterstrichen, c Farbe, s eigene Schriftart
 const worte = l => (Array.isArray(l) ? l.slice(0, 50) : []).map(w => ({ i: ganz(w?.i, 0, 89, 'Das Wort'), f: w.f === true, u: w.u === true, c: w.c ? muster(w.c, /^#[0-9a-f]{6}$/i, 'Die Schriftfarbe') : '', ...(w.s ? { s: muster(w.s, /^(archivo|anton|caveat)$/, 'Die Schriftart') } : {}) })).filter(w => w.f || w.u || w.c || w.s);
 // Schrift je Zutat für Name und Spruch: s Schriftart, f fett, u unterstrichen, c eigene Farbe
@@ -28,6 +28,8 @@ const kennung = () => Array.from(crypto.getRandomValues(new Uint8Array(18)), b =
 const gleich = (a, b) => { a = String(a); b = String(b); let d = a.length ^ b.length; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i % (b.length || 1)); return d === 0; };
 const normal = n => n.toLowerCase().replace(/\s+/g, ' ').trim();
 const lebt = o => o.status !== 'storniert';
+// Familienabend: Gespeichert bleiben die echten Preise, gezeigt wird alles kostenlos. Ohne feste Abholzeiten gilt für alle der Beginn.
+const zeigen = (o, t) => ({ ...o, ...(t?.ab ? { slot: t.von } : {}), ...(t?.familie ? { familie: true, summe: 0, pizzen: o.pizzen.map(p => ({ ...p, preis: 0, z: p.z.map(z => ({ ...z, preis: 0 })) })), getraenke: o.getraenke.map(g => ({ ...g, preis: 0 })) } : {}) });
 const STATUS = ['neu', 'ofen', 'fertig', 'abgeholt', 'storniert'];
 
 // Ein Internetanschluss: bei IPv6 zählt das ganze Heimnetz (/64), sonst könnte man sich beliebig viele neue Adressen geben
@@ -48,7 +50,8 @@ export class Hof {
     if (da && !da.bild) Object.assign(da, { bild: neu.bild, aktiv: true }); else if (!stand && !da && !l.some(z => normal(z.name) === 'thunfisch')) { const i = l.findIndex(z => z.id === 'schinken'); l.splice(i < 0 ? l.length : i + 1, 0, neu); } await this.a.put('zutaten', l); return l;
   }
   getraenke() { return this.lies('getraenke', GETRAENKE); }
-  rezepte() { return this.lies('rezepte', REZEPTE); }
+  // Das Biga-Rezept kommt genau einmal dazu, auch wenn schon eigene Rezepte gespeichert sind
+  async rezepte() { const q = await this.a.get('rezepte'); if (!q) return structuredClone(REZEPTE); if (!q.stand) { q.stand = 1; q.liste.unshift(structuredClone(BIGA)); await this.a.put('rezepte', q); } return q; }
   termine() { return this.lies('termine', [TERMIN]); }
   // Einkaufspreise: eigene gehen vor. Ein Richtwert gilt nur, solange die Zutat noch dieselbe Einheit hat. Gäste bekommen sie nie zu sehen.
   async preise() { const r = structuredClone(PREISE); for (const z of await this.zutaten()) if (ZUTATEN.find(y => y.id === z.id)?.einheit !== z.einheit) delete r['z-' + z.id]; return { ...r, ...await this.lies('preise', {}) }; }
@@ -78,14 +81,15 @@ export class Hof {
     for (const o of best) je[o.slot] = (je[o.slot] || 0) + o.pizzen.length;
     const da = ortszeit(jetzt).slice(0, 16), slots = [];
     for (let m = min(t.von); m < min(t.bis); m += e.takt) { const u = uhr(m); slots.push({ zeit: u, frei: `${t.datum}T${u}` <= da ? 0 : Math.max(0, t.proSlot - (je[u] || 0)) }); }
-    return { best, slots, rest: Math.max(0, t.teiglinge - best.reduce((s, o) => s + o.pizzen.length, 0)) };
+    const rest = Math.max(0, t.teiglinge - best.reduce((s, o) => s + o.pizzen.length, 0)); return { best, rest, slots: t.ab ? [{ zeit: t.von, frei: rest }] : slots };
   }
 
   async start(k, x) {
     const jetzt = x.jetzt, e = await this.einst(), { t, falsch, zu, beide } = await this.sicht(k, x), aus = { ...(falsch ? { falsch } : {}), ...(zu ? { zu } : {}), ...(beide ? { beide } : {}), einst: e, zutaten: (await this.zutaten()).filter(z => z.aktiv || z.fix), getraenke: (await this.getraenke()).filter(g => g.aktiv && (!g.nach || e.nachspeise)), termin: null, jetzt };
+    if (t?.familie) { aus.einst = { ...e, preis: 0, zahlung: '' }; for (const y of [...aus.zutaten, ...aus.getraenke]) y.preis = 0; }
     if (t) {
       const l = await this.lage(t, e, jetzt), frei = Math.max(0, ...l.slots.map(s => s.frei));
-      aus.termin = { id: t.id, datum: t.datum, von: t.von, bis: t.bis, schluss: t.schluss, titel: t.titel, ...(t.wort ? { privat: true } : {}), beginn: inMs(`${t.datum}T${t.von}`), ende: inMs(`${t.datum}T${t.bis}`), offen: this.offen(t, jetzt), slots: l.slots, max: Math.min(e.maxPizzen, l.rest, frei) };
+      aus.termin = { id: t.id, datum: t.datum, von: t.von, bis: t.bis, schluss: t.schluss, titel: t.titel, ...(t.wort ? { privat: true } : {}), ...(t.familie ? { familie: true } : {}), ...(t.ab ? { ab: true } : {}), beginn: inMs(`${t.datum}T${t.von}`), ende: inMs(`${t.datum}T${t.bis}`), offen: this.offen(t, jetzt), slots: l.slots, max: Math.min(e.maxPizzen, l.rest, frei) };
       aus.wand = l.best.flatMap(o => o.pizzen.map((p, i) => ({ z: p.z.map(x => x.id), s: [...o.id].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 9973, 7), i }))).sort((a, b) => a.s - b.s);
     }
     return aus;
@@ -113,7 +117,7 @@ export class Hof {
     return { name, pizzen, getraenke, summe: pizzen.reduce((s, p) => s + p.preis, 0) + getraenke.reduce((s, x) => s + x.preis * x.n, 0) };
   }
 
-  gast(o, t, jetzt) { const { id, code, name, slot, pizzen, getraenke, summe, status, token } = o; return { id, code, name, slot, pizzen, getraenke, summe, status, token, datum: t.datum, schluss: t.schluss, termin: t.id, aenderbar: o.status === 'neu' && this.offen(t, jetzt), ics: { d: t.datum, t: slot } }; }
+  gast(o, t, jetzt) { const { id, code, name, slot, pizzen, getraenke, summe, status, token, familie } = zeigen(o, t); return { ...(familie ? { familie } : {}), ...(t.ab ? { ab: true } : {}), id, code, name, slot, pizzen, getraenke, summe, status, token, datum: t.datum, schluss: t.schluss, termin: t.id, aenderbar: o.status === 'neu' && this.offen(t, jetzt), ics: { d: t.datum, t: slot, ...(t.ab ? { ab: 1 } : {}) } }; }
   async meine(token) {
     const ref = typeof token === 'string' && /^[0-9a-f]{36}$/.test(token) && await this.a.get('token:' + token); if (!ref) nein('Diese Bestellung gibt es nicht mehr.', 404);
     const o = await this.a.get(ref), t = o && (await this.termine()).find(x => x.id === o.termin); return o && t ? { ref, o, t } : nein('Diese Bestellung gibt es nicht mehr.', 404);
@@ -128,7 +132,7 @@ export class Hof {
     if (!this.offen(t, x.jetzt)) nein('Bestellschluss war leider schon. Frag Dani direkt.', 409);
     const neu = await this.pruefe(k, e, alt), l = await this.lage(t, e, x.jetzt, alt?.id), n = neu.pizzen.length;
     if (l.rest < n) nein(l.rest ? 'So viele Teiglinge sind nicht mehr da.' : 'Ausverkauft! Alle Teiglinge sind weg.', 409);
-    const s = l.slots.find(y => y.zeit === k.slot); if (!s) nein('Bitte such dir eine Abholzeit aus.');
+    const s = l.slots.find(y => t.ab || y.zeit === k.slot); if (!s) nein('Bitte such dir eine Abholzeit aus.');
     if (s.frei < n) nein(`Um ${s.zeit} Uhr ist gerade jemand schneller gewesen. Bitte wähl eine andere Zeit.`, 409);
     let o;
     if (alt) await this.bremse('aendern', alt.id, MAX_AENDERN, 60, x.jetzt, true);
@@ -165,7 +169,7 @@ export class Hof {
     return { sitzung: s };
   }
   async darf(x) { const s = typeof x.sitzung === 'string' && /^[0-9a-f]{36}$/.test(x.sitzung) && await this.a.get('sitzung:' + x.sitzung); if (!s || s.bis < x.jetzt || !x.pin || s.pin !== await fingerabdruck(x.pin)) nein('Bitte neu anmelden.', 401); }
-  async alles(x) { return { einst: await this.einst(), zutaten: await this.zutaten(), getraenke: await this.getraenke(), rezepte: await this.rezepte(), preise: await this.preise(), termine: (await this.termine()).sort((a, b) => a.datum.localeCompare(b.datum)), bestellungen: (await this.liste('best:')).map(({ token, ...o }) => o).sort((a, b) => (a.slot + a.erstellt).localeCompare(b.slot + b.erstellt)), aktuell: (await this.naechster(x.jetzt))?.id ?? null, jetzt: x.jetzt, heute: ortszeit(x.jetzt).slice(0, 16) }; }
+  async alles(x) { const te = new Map((await this.termine()).map(t => [t.id, t])); return { einst: await this.einst(), zutaten: await this.zutaten(), getraenke: await this.getraenke(), rezepte: await this.rezepte(), preise: await this.preise(), termine: (await this.termine()).sort((a, b) => a.datum.localeCompare(b.datum)), bestellungen: (await this.liste('best:')).map(({ token, ...o }) => zeigen(o, te.get(o.termin))).sort((a, b) => (a.slot + a.erstellt).localeCompare(b.slot + b.erstellt)), aktuell: (await this.naechster(x.jetzt))?.id ?? null, jetzt: x.jetzt, heute: ortszeit(x.jetzt).slice(0, 16) }; }
 
   async admin(was, k, x) {
     if (was === 'abmelden') { await this.a.delete('sitzung:' + x.sitzung); return {}; }
@@ -204,7 +208,9 @@ export class Hof {
       const e = await this.einst(), karte = landkarte(k.karte); await this.a.put('karte', karte); await this.a.put('einstellungen', { ...e, anfahrt: weg(k.anfahrt ?? e.anfahrt, e.anfahrt) });
     } else if (was === 'termin') {
       const l = await this.termine(), alt = l.find(t => t.id === k.id); if (k.id && !alt) nein('Den Termin gibt es nicht mehr.', 404); const v = { ...(alt || {}), ...k };
-      const neu = { id: alt?.id || 't' + kennung().slice(0, 8), titel: text(v.titel ?? '', 40, 'Der Titel'), datum: tag(v.datum, 'Datum'), von: zeit(v.von, 'Beginn'), bis: zeit(v.bis, 'Ende'), schluss: tag(String(v.schluss).slice(0, 10), 'Bestellschluss') + 'T' + zeit(String(v.schluss).slice(11, 16), 'Bestellschluss'), teiglinge: ganz(v.teiglinge, 0, 90, 'Teiglinge'), proSlot: ganz(v.proSlot, 1, 20, 'Pizzen pro Zeitfenster'), aktiv: v.aktiv !== false }, wort = text(v.wort ?? '', 30, 'Das Codewort'); if (wort) { if (wort.length < 4) nein('Das Codewort braucht mindestens 4 Zeichen.'); neu.wort = wort; }
+      // Ohne feste Abholzeiten gibt es kein Ende, der Abend gilt dann vier Stunden als laufend
+      if (v.familie === true && v.ab === true) v.bis = uhr(Math.min(1439, min(zeit(v.von, 'Beginn')) + 240));
+      const neu = { id: alt?.id || 't' + kennung().slice(0, 8), titel: text(v.titel ?? '', 40, 'Der Titel'), datum: tag(v.datum, 'Datum'), von: zeit(v.von, 'Beginn'), bis: zeit(v.bis, 'Ende'), schluss: tag(String(v.schluss).slice(0, 10), 'Bestellschluss') + 'T' + zeit(String(v.schluss).slice(11, 16), 'Bestellschluss'), teiglinge: ganz(v.teiglinge, 0, 90, 'Teiglinge'), proSlot: ganz(v.proSlot ?? 2, 1, 20, 'Pizzen pro Zeitfenster'), aktiv: v.aktiv !== false, ...(v.familie === true ? { familie: true, ...(v.ab === true ? { ab: true } : {}) } : {}) }, wort = text(v.wort ?? '', 30, 'Das Codewort'); if (wort) { if (wort.length < 4) nein('Das Codewort braucht mindestens 4 Zeichen.'); neu.wort = wort; }
       if (min(neu.bis) <= min(neu.von)) nein('Das Ende muss nach dem Beginn liegen.'); if (neu.schluss > `${neu.datum}T${neu.bis}`) nein('Der Bestellschluss liegt nach dem Pizza-Abend.');
       alt ? l.splice(l.indexOf(alt), 1, neu) : l.push(neu); await this.a.put('termine', l);
     } else if (was === 'termin-loeschen') {
@@ -214,6 +220,10 @@ export class Hof {
       const key = `best:${k.termin}:${k.id}`, o = await this.a.get(key); if (!o) nein('Die Bestellung gibt es nicht mehr.', 404);
       if (k.status !== undefined) { if (!STATUS.includes(k.status)) nein('Unbekannter Status.'); o.status = k.status; if (k.status === 'storniert') o.storniert = x.jetzt; else delete o.storniert; }
       if (k.bezahlt !== undefined) o.bezahlt = !!k.bezahlt; if (k.slot !== undefined) o.slot = zeit(k.slot, 'Abholzeit'); await this.a.put(key, o);
+    } else if (was === 'bestellungen') {
+      // Mehrere auf einmal: Stand setzen oder ganz löschen
+      const t = muster(k.termin, /^[a-z0-9]+$/, 'Termin'), ids = [...new Set(Array.isArray(k.ids) ? k.ids.slice(0, 500) : [])].map(i => muster(i, /^[0-9a-f]{12}$/, 'Die Bestellung')); if (!ids.length) nein('Markier erst eine Bestellung.'); if (k.loeschen !== true && !STATUS.includes(k.status)) nein('Unbekannter Status.');
+      for (const i of ids) { const key = `best:${t}:${i}`, o = await this.a.get(key); if (!o) continue; if (k.loeschen === true) { await this.a.delete(key); await this.a.delete('token:' + o.token); continue; } o.status = k.status; if (k.status === 'storniert') o.storniert = x.jetzt; else delete o.storniert; await this.a.put(key, o); }
     } else if (was === 'push') {
       const u = String(k.endpoint || ''); let h = ''; try { h = new URL(u); } catch { nein('Mitteilungen gehen auf diesem Gerät nicht.'); } if (h.protocol !== 'https:' || !/(^|\.)(push\.apple\.com|googleapis\.com|push\.services\.mozilla\.com|notify\.windows\.com)$/.test(h.hostname) || u.length > 1000) nein('Mitteilungen gehen auf diesem Gerät nicht.');
       const l = (await this.lies('push', [])).filter(y => y !== u); await this.a.put('push', [...l, u].slice(-8)); return {};

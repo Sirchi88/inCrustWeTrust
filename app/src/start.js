@@ -51,7 +51,10 @@ export const EINSTELLUNGEN = {
 };
 // Rezepte in Bäckerprozenten (Mehl = 100). Startvorschläge, Dani ändert sie im Pizzarechner.
 const r = (id, name, raum, kalt, notiz) => ({ id, name, gewicht: 250, wasser: 65, salz: 2.8, hefe: .2, art: 'frisch', auto: true, raum, temp: 21, kalt, weitere: [], notiz });
-export const REZEPTE = { aktiv: 'r48', liste: [r('r48', '48 Stunden', 6, 42, 'Lange kalte Gare, viel Geschmack.'), r('r24', 'Über Nacht', 6, 18, 'Am Vorabend kneten, am nächsten Tag backen.'), r('r8', 'Am selben Tag', 8, 0, 'Morgens kneten, abends backen.')] };
+// biga: Vorteig am Vortag mit dem ganzen Mehl. wasser und hefe darin gehören zum Vorteig, std ist seine Gehzeit, ruhe die Pause nach dem Kneten in Minuten.
+// Was sonst im Rezept steht (wasser, hefe, salz), kommt beim zweiten Schritt in die Knetmaschine, raum ist die Stückgare.
+export const BIGA = { ...r('biga', 'Biga', 4, 0, 'Teig in zwei Schritten, auf 1 kg Pizzamehl für 6 Pizzen.'), gewicht: 285.17, wasser: 17.5, salz: 3, hefe: .2, auto: false, biga: { wasser: 50, hefe: .4, std: 24, ruhe: 0 } };
+export const REZEPTE = { stand: 1, aktiv: 'r48', liste: [BIGA, r('r48', '48 Stunden', 6, 42, 'Lange kalte Gare, viel Geschmack.'), r('r24', 'Über Nacht', 6, 18, 'Am Vorabend kneten, am nächsten Tag backen.'), r('r8', 'Am selben Tag', 8, 0, 'Morgens kneten, abends backen.')] };
 export const TERMIN = { id: 'silvester', datum: '2026-12-31', von: '17:00', bis: '21:00', schluss: '2026-12-31T12:00', teiglinge: 30, proSlot: 2, aktiv: true, titel: '' };
 // Ungefähre Einkaufspreise, Richtwerte Ende 2026: Cent je Packung, Inhalt in der Einheit der Zutat. z Zutat, g Getränk, t Teig. Dani passt sie im Admin-Bereich an.
 const e = (p, m) => ({ p, m });
