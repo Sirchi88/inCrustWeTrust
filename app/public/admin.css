@@ -61,3 +61,6 @@ dialog.gr{width:min(96vw,520px);max-height:92svh;overflow:auto;padding:20px 18px
 /* Biga: Schritte mit Pausen dazwischen */
 .bg{list-style:none;margin:16px 0 0;padding:0;counter-reset:b}.bg li{counter-increment:b;position:relative;padding:0 0 22px 42px}.bg li::before{content:counter(b);position:absolute;left:0;top:-2px;width:30px;height:30px;border-radius:50%;background:#c62a18;color:#fff;font:400 17px/30px Anton,sans-serif;text-align:center}.bg li:not(:last-child)::after{content:"";position:absolute;left:14px;top:34px;bottom:6px;width:2px;background:#e5cdb9}.bg h3{font-size:21px;line-height:1.25}.bg time{display:block;font-weight:700;color:#c62a18}.bg .mg input{width:96px}.bg .mg i{width:18px}.ad .bg .tipp{margin:6px 0 0}.pau{background:#f4eee3;border-radius:16px;padding:12px 14px 6px;margin-top:12px}.pau .rg{margin:0}
 @media(max-width:350px){.sa4{gap:4px}.sa4 button{font-size:13.5px}}
+.held.du{background:#241a14}.held.du .hk{color:#241a14}
+@media(max-width:400px){.rt:has(>:nth-child(4)) button{font-size:14px;letter-spacing:-.01em}}@media(max-width:350px){.rt:has(>:nth-child(4)) button{font-size:12.5px}}
+.rt:has(>:nth-child(4)) button{flex:1 1 auto}
