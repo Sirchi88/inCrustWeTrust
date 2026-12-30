@@ -15,7 +15,7 @@ const K = 'hof-demo-1', c = v => v === undefined ? v : structuredClone(v); let m
   if (g) m.set('getraenke', g.map(x => ({ ...GETRAENKE.find(y => y.id === x.id), ...x }))); }
 const sichern = () => { try { localStorage.setItem(K, JSON.stringify([...m])); } catch { } };
 const hof = new Hof({ get: async k => c(m.get(k)), put: async (k, v) => { m.set(k, c(v)); sichern(); }, delete: async k => { m.delete(k); sichern(); }, list: async ({ prefix }) => new Map([...m].filter(([k]) => k.startsWith(prefix)).sort(([a], [b]) => a < b ? -1 : 1).map(([k, v]) => [k, c(v)])) });
-const frage = (p, d, s, ip = 'du') => hof.anfrage(p, d, { jetzt: Date.now(), ip, pin: DEMO_PIN, sitzung: s });
+const frage = (p, d, s, ip = 'du') => hof.anfrage(p, d, { jetzt: Date.now(), ip, pin: DEMO_PIN, sitzung: s, seite: 'https://vorschau.test' });
 const D = JSON.parse(document.getElementById('dateien').textContent), U = {}, A = { webp: 'image/webp', jpg: 'image/jpeg', mp4: 'video/mp4', webm: 'video/webm' };
 window.hofDatei = p => U[p] ??= URL.createObjectURL(new Blob([Uint8Array.from(atob(D[p]), z => z.charCodeAt(0))], { type: A[p.split('.').pop()] }));
 window.hofBytes = p => Uint8Array.from(atob(D[p]), z => z.charCodeAt(0)).buffer;

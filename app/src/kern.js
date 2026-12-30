@@ -1,5 +1,5 @@
 // Kern der Bestellseite: alle Regeln, unabhängig von Cloudflare. "ablage" ist ein einfacher Schlüssel-Wert-Speicher.
-import { ZUTATEN, GETRAENKE, EINSTELLUNGEN, REZEPTE, umbauen, TERMIN, PREISE } from './start.js';
+import { ZUTATEN, GETRAENKE, EINSTELLUNGEN, REZEPTE, umbauen, TERMIN, PREISE, ALLERGENE, ENTHAELT } from './start.js';
 import { ADRESSE, brief, probebrief, skript, verdeckt } from './mail.js';
 
 export const ortszeit = ms => new Date(ms).toLocaleString('sv-SE', { timeZone: 'Europe/Berlin' }).replace(' ', 'T'); // 2026-12-31T17:00:00
@@ -41,6 +41,7 @@ const nachricht = (art, o, t, muss = [], nur = '') => {
   const was = [...o.pizzen.map(p => p.z.filter(z => !muss.includes(z.id)).map(z => z.name).join(', ') || nur), ...(o.getraenke.length ? [o.getraenke.map(g => `${g.n} × ${g.name}`).join(', ')] : [])].map(z => z.length > 160 ? z.slice(0, 157) + '…' : z);
   return { titel: art === 'neu' ? `${o.name} hat ${P} bestellt` : art === 'storno' ? `${o.name} hat storniert` : `${o.name} hat die Bestellung geändert`, text: art === 'storno' ? `${wann}. ${n === 1 ? 'Eine Pizza fällt' : `${n} Pizzen fallen`} weg.` : [wann, ...was].join('\n'), id: o.id };
 };
+const mitAl = l => l.map(z => ({ ...z, al: z.al || ENTHAELT[z.id] || { l: [], ok: false } }));
 const STATUS = ['neu', 'ofen', 'fertig', 'abgeholt', 'storniert'];
 
 // Ein Internetanschluss: bei IPv6 zählt das ganze Heimnetz (/64), sonst könnte man sich beliebig viele neue Adressen geben
@@ -121,7 +122,7 @@ export class Hof {
   }
 
   async start(k, x) {
-    const jetzt = x.jetzt, e = await this.einst(), { t, falsch, zu, beide } = await this.sicht(k, x), aus = { ...(falsch ? { falsch } : {}), ...(zu ? { zu } : {}), ...(beide ? { beide } : {}), einst: e, zutaten: (await this.zutaten()).filter(z => z.aktiv || z.fix), getraenke: (await this.getraenke()).filter(g => g.aktiv && (!g.nach || e.nachspeise)), termin: null, jetzt, ...(await this.post().then(p => p.an && p.url) ? { mail: true } : {}) };
+    const jetzt = x.jetzt, e = await this.einst(), { t, falsch, zu, beide } = await this.sicht(k, x), aus = { ...(falsch ? { falsch } : {}), ...(zu ? { zu } : {}), ...(beide ? { beide } : {}), einst: e, zutaten: mitAl(await this.zutaten()).filter(z => z.aktiv || z.fix), getraenke: mitAl(await this.getraenke()).filter(g => g.aktiv && (!g.nach || e.nachspeise)), allergene: ALLERGENE, termin: null, jetzt, ...(await this.post().then(p => p.an && p.url) ? { mail: true } : {}) };
     if (t?.familie) { aus.einst = { ...e, preis: 0, zahlung: '' }; for (const y of [...aus.zutaten, ...aus.getraenke]) y.preis = 0; }
     if (t) {
       const l = await this.lage(t, e, jetzt), frei = Math.max(0, ...l.slots.map(s => s.frei));
@@ -166,7 +167,7 @@ export class Hof {
     if (k.token) { const m = await this.meine(k.token); alt = m.o; t = m.t; if (alt.status !== 'neu') nein('Diese Bestellung lässt sich nicht mehr ändern.', 409); await this.bremse('aendern', alt.id, MAX_AENDERN, 60, x.jetzt, false); }
     else { t = (await this.sicht({ ...k, offen: false }, x)).t; if (t && t.id !== k.termin) t = (await this.sicht({ ...k, offen: true }, x)).t; if (!t || t.id !== k.termin) nein('Der Termin hat sich geändert. Lade die Seite bitte neu.', 409); if (!dani) await this.bremse('best', x.ip, MAX_BEST, 720, x.jetzt, false); }
     if (!this.offen(t, x.jetzt)) nein('Bestellschluss war leider schon. Frag Dani direkt.', 409);
-    const neu = await this.pruefe(k, e, alt), l = await this.lage(t, e, x.jetzt, alt?.id), n = neu.pizzen.length, mail = text(k.mail, 100, 'Die E-Mail-Adresse'); if (mail && !ADRESSE.test(mail)) nein('Die E-Mail-Adresse stimmt noch nicht ganz.'); if (mail && (await this.post()).an) neu.mail = mail;
+    const neu = await this.pruefe(k, e, alt), l = await this.lage(t, e, x.jetzt, alt?.id), n = neu.pizzen.length, mail = text(k.mail, 100, 'Die E-Mail-Adresse'); if (mail && !ADRESSE.test(mail)) nein('Die E-Mail-Adresse stimmt noch nicht ganz.'); const mp = await this.post(); if (mp.an && mail) neu.mail = mail; if (mp.an && mp.url && !mail && !alt?.mail && !dani) nein('Trag bitte noch deine E-Mail-Adresse ein. Dahin geht deine Bestätigung.');
     if (l.rest < n) nein(l.rest ? 'So viele Teiglinge sind nicht mehr da.' : 'Ausverkauft! Alle Teiglinge sind weg.', 409);
     const s = l.slots.find(y => t.ab || y.zeit === k.slot); if (!s) nein('Bitte such dir eine Abholzeit aus.');
     if (s.frei < n) nein(`Um ${s.zeit} Uhr ist gerade jemand schneller gewesen. Bitte wähl eine andere Zeit.`, 409);
@@ -205,7 +206,7 @@ export class Hof {
     return { sitzung: s };
   }
   async darf(x) { const s = typeof x.sitzung === 'string' && /^[0-9a-f]{36}$/.test(x.sitzung) && await this.a.get('sitzung:' + x.sitzung); if (!s || s.bis < x.jetzt || !x.pin || s.pin !== await fingerabdruck(x.pin)) nein('Bitte neu anmelden.', 401); }
-  async alles(x) { const p = await this.post(), te = new Map((await this.termine()).map(t => [t.id, t])); return { einst: await this.einst(), zutaten: await this.zutaten(), getraenke: await this.getraenke(), rezepte: await this.rezepte(), preise: await this.preise(), termine: (await this.termine()).sort((a, b) => a.datum.localeCompare(b.datum)), bestellungen: (await this.liste('best:')).map(({ token, mail, mails, ...o }) => zeigen(o, te.get(o.termin))).sort((a, b) => (a.slot + a.erstellt).localeCompare(b.slot + b.erstellt)), mail: { url: p.url, an: p.an, fehler: p.fehler || '', skript: skript(p.schluessel) }, geraete: (await this.lies('push', [])).length, folge: await this.lies('folge', {}), wecker: Object.fromEntries(Object.entries(await this.lies('wecker', {})).map(([i, ms]) => [i, ortszeit(ms).slice(0, 16)])), aktuell: (await this.naechster(x.jetzt))?.id ?? null, jetzt: x.jetzt, heute: ortszeit(x.jetzt).slice(0, 16) }; }
+  async alles(x) { const p = await this.post(), te = new Map((await this.termine()).map(t => [t.id, t])); return { einst: await this.einst(), zutaten: mitAl(await this.zutaten()), getraenke: mitAl(await this.getraenke()), allergene: ALLERGENE, rezepte: await this.rezepte(), preise: await this.preise(), termine: (await this.termine()).sort((a, b) => a.datum.localeCompare(b.datum)), bestellungen: (await this.liste('best:')).map(({ token, mail, mails, ...o }) => zeigen(o, te.get(o.termin))).sort((a, b) => (a.slot + a.erstellt).localeCompare(b.slot + b.erstellt)), mail: { url: p.url, an: p.an, fehler: p.fehler || '', skript: skript(p.schluessel) }, geraete: (await this.lies('push', [])).length, folge: await this.lies('folge', {}), wecker: Object.fromEntries(Object.entries(await this.lies('wecker', {})).map(([i, ms]) => [i, ortszeit(ms).slice(0, 16)])), aktuell: (await this.naechster(x.jetzt))?.id ?? null, jetzt: x.jetzt, heute: ortszeit(x.jetzt).slice(0, 16) }; }
 
   async admin(was, k, x) {
     if (was === 'abmelden') { await this.a.delete('sitzung:' + x.sitzung); return {}; }
@@ -218,6 +219,7 @@ export class Hof {
     } else if (was === 'zutat' || was === 'getraenk') {
       const zu = was === 'zutat', key = zu ? 'zutaten' : 'getraenke', l = await this[key](), alt = l.find(z => z.id === k.id); if (k.id && !alt) nein('Den Eintrag gibt es nicht mehr.', 404); if (!alt && l.length >= 60) nein('Mehr als 60 Einträge gehen nicht.');
       const v = { ...(alt || {}), ...k }, neu = { id: alt?.id || 'x' + kennung().slice(0, 8), name: text(v.name, 28, 'Der Name') || nein('Der Name fehlt.'), preis: ganz(v.preis ?? 0, 0, 10000, 'Preis'), aktiv: v.aktiv !== false, bild: v.bild ? muster(v.bild, /^[a-z0-9-]{1,40}$/, 'Bild') : '' };
+      if (k.al) neu.al = { l: Object.keys(ALLERGENE).filter(a => Array.isArray(k.al.l) && k.al.l.includes(a)), ok: k.al.ok === true }; else if (alt?.al) neu.al = alt.al;
       if (zu) Object.assign(neu, { gruppe: alt?.fix || alt?.muss ? 'muss' : muster(v.gruppe, /^(fundament|haupt|zugabe)$/, 'Gruppe'), spruch: text(v.spruch ?? '', 90, 'Der Spruch'), menge: zahl(v.menge ?? 0, 0, 1000, 'Menge'), einheit: text(v.einheit ?? 'g', 12, 'Die Einheit') || 'g', ...(alt?.fix || alt?.muss ? { [alt.fix ? 'fix' : 'muss']: true, aktiv: true, preis: 0 } : {}), ...schrift(v.stil) });
       else Object.assign(neu, { spruch: text(v.spruch ?? '', 90, 'Der Spruch'), kurz: text(v.kurz ?? '', 12, 'Der Text auf dem Etikett'), farbe: v.farbe ? muster(v.farbe, /^#[0-9a-f]{6}$/i, 'Farbe') : '#b3231a', ...((alt ? alt.nach : k.nach) === true ? { nach: true } : {}) });
       alt ? l.splice(l.indexOf(alt), 1, neu) : l.push(neu); await this.a.put(key, l);
@@ -258,6 +260,11 @@ export class Hof {
     } else if (was === 'mail') {
       const p = await this.post(); if (k.url !== undefined) { const u = text(k.url, 400, 'Die Adresse'), m = u.match(/^https:\/\/script\.google\.com\/(?:macros\/u\/\d+|a\/(?:macros\/)?[\w.-]+(?:\/macros)?|macros)\/s\/([\w-]{20,200})\/exec$/); if (u && !m) nein('Das ist nicht die richtige Adresse. Sie beginnt mit https://script.google.com und endet mit /exec.'); p.url = m ? `https://script.google.com/macros/s/${m[1]}/exec` : ''; delete p.fehler; }
       if (k.an !== undefined) p.an = k.an === true; if (!p.url) p.an = false; await this.a.put('mail', p);
+    } else if (was === 'mail-vorschau') {
+      // Beispiel mit der echten Karte und dem nächsten Abend, verschickt wird nichts
+      const e = await this.einst(), t = await this.naechster(x.jetzt) || TERMIN, z = (await this.zutaten()).filter(y => y.aktiv && !y.fix), g = (await this.getraenke()).filter(y => y.aktiv && !y.nach).slice(0, 1), dolce = (await this.getraenke()).filter(y => y.aktiv && y.nach && e.nachspeise).slice(0, 1), m = z.filter(y => y.muss), r = z.filter(y => !y.muss), pz = l => ({ z: l, preis: e.preis + l.reduce((s, y) => s + y.preis, 0) });
+      const wahl = (ids, ab) => { const l = r.filter(y => ids.includes(y.id)); return pz([...m, ...(l.length ? l : r.slice(ab, ab + 3))]); }, pizzen = [wahl(['salami', 'pilze', 'basilikum'], 0), wahl(['schinken', 'rucola', 'parmesan'], 3)], getraenke = [...g, ...dolce].map((y, i) => ({ id: y.id, name: y.name, preis: y.preis, n: 2 - i }));
+      const o = this.gast({ id: 'x', code: 42, name: 'Anna', slot: uhr(min(t.von) + 60), status: 'neu', token: '0'.repeat(36), pizzen, getraenke, summe: [...pizzen.map(y => y.preis), ...getraenke.map(y => y.preis * y.n)].reduce((s, y) => s + y, 0) }, t, x.jetzt), { betreff, html } = brief(['geaendert', 'storno'].includes(k.art) ? k.art : 'neu', o, e, x.seite || ''); return { betreff, html };
     } else if (was === 'mail-test') {
       const an = text(k.an, 100, 'Die E-Mail-Adresse'); if (!ADRESSE.test(an)) nein('Die E-Mail-Adresse stimmt noch nicht ganz.'); if (!(await this.post()).url) nein('Speichere zuerst die Adresse von Google.'); x.post?.({ an, ...probebrief(x.seite) }); return {};
     } else if (was === 'erinnerung') {

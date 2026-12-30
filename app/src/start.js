@@ -39,6 +39,11 @@ export const GETRAENKE = [
   // nach: Nachspeise, wird pro Stück bestellt
   { ...g('tiramisu', 'Tiramisu', 350, 'Dolce', '#5b3423', 'Zieht dich hoch. Heißt wirklich so.'), nach: true },
 ];
+// Die 14 Allergene, die in der EU genannt werden müssen
+export const ALLERGENE = { gluten: 'Gluten', milch: 'Milch', ei: 'Eier', nuss: 'Schalenfrüchte (Nüsse)', erdnuss: 'Erdnüsse', fisch: 'Fisch', soja: 'Soja', sellerie: 'Sellerie', senf: 'Senf', sesam: 'Sesam', sulfit: 'Sulfite', lupine: 'Lupinen', krebs: 'Krebstiere', weich: 'Weichtiere' };
+// Vorschlag je Eintrag: l steckt sicher oder meistens drin, ok heißt geprüft. Alles aus einer Packung vergleicht Dani erst selbst
+const frisch = { l: [], ok: true }, packung = (...l) => ({ l, ok: false });
+export const ENTHAELT = { pilze: frisch, zwiebeln: frisch, paprika: frisch, spinat: frisch, basilikum: frisch, rucola: frisch, knoblauch: frisch, sprudel: frisch, still: frisch, kaese: packung('milch'), parmesan: packung('milch'), gorgonzola: packung('milch'), thunfisch: packung('fisch'), pesto: packung('milch', 'nuss'), helles: packung('gluten'), alkfrei: packung('gluten'), rotwein: packung('sulfit'), tiramisu: packung('gluten', 'milch', 'ei') };
 export const EINSTELLUNGEN = {
   // Nachspeise gibt es erst, wenn Dani sie im Admin-Bereich einschaltet
   nachspeise: false,
