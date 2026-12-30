@@ -33,6 +33,13 @@ const pfeilW = '<svg viewBox="0 0 26 26" aria-hidden="true"><path d="M3 13h19M14
 const kopf = (t, z) => `<header class="kopf"><button data-zu="${z}" aria-label="Zurück">${pfeilZ}</button><h1>${t}</h1><i></i></header>`;
 export const design = n => { document.body.className = 'd' + n; if (document.documentElement.className !== 'splash') document.querySelector('meta[name=theme-color]')?.setAttribute('content', getComputedStyle(document.body).getPropertyValue('--b2').trim()); };
 
+// Zeigt die Startseite kurz in einer anderen Farbe, ohne etwas umzustellen. Antippen schließt sie früher
+export const probe = (n, ms = 2000) => new Promise(ok => {
+  const p = document.createElement('div'), m = document.querySelector('meta[name=theme-color]'), alt = m?.content; let zu = false; p.className = 'probe d' + n; p.innerHTML = ansicht.start().split('</section>')[0] + '</section>'; p.firstElementChild.inert = true; app.append(p); uhr(); kreisel(p.querySelector('.rad'));
+  m?.setAttribute('content', getComputedStyle(p).getPropertyValue('--b2').trim()); p.animate({ opacity: [0, 1] }, { duration: 180 });
+  const weg = () => { if (zu) return; zu = true; m?.setAttribute('content', alt); p.animate({ opacity: [1, 0] }, { duration: 200, fill: 'forwards' }); setTimeout(() => { p.remove(); ok(); }, 200); }; p.onclick = e => { e.stopPropagation(); weg(); }; setTimeout(weg, ms + 180);
+});
+
 // Bühne zum Durchblättern: für Getränke und genauso für die Nachspeise
 const trinken = () => D.getraenke.filter(g => !g.nach), suess = () => D.getraenke.filter(g => g.nach), stueckN = () => suess().reduce((s, g) => s + (B.getraenke[g.id] || 0), 0);
 const buehne = (l, nach) => { const w = nach ? 'Nachspeise' : 'Getränk'; return `<section class="ks ${nach ? 'nach' : ''}"><div class="buehne"><div class="wort" aria-hidden="true"></div>${l.map(g => `<div class="flp"><span>${flBild(g, 312)}</span></div>`).join('')}${l.length > 1 ? `<button data-dr="-1" aria-label="${nach ? 'Vorherige' : 'Vorheriges'} ${w}">${pfeilZ}</button><button data-dr="1" aria-label="${nach ? 'Nächste' : 'Nächstes'} ${w}">${pfeilZ}</button>` : ''}</div><h3 aria-live="polite"></h3><p class="hand"></p><div class="kauf"><span class="pr"></span><div class="pm"><button data-pm="-1" aria-label="Eins weniger">−</button><output aria-live="polite"></output><button data-pm="1" aria-label="Eins mehr">+</button><button class="rein" data-pm="1">In den Einkaufswagen</button></div></div><div class="tr">${l.map((g, k) => `<div><button data-tr="${k}" aria-label="${esc(g.name)}">${flBild(g, 58)}<u></u></button><button class="loe" data-loe="${esc(g.id)}" aria-label="${esc(g.name)} löschen">löschen</button></div>`).join('')}</div></section>`; };

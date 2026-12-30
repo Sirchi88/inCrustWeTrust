@@ -192,7 +192,7 @@ export class Hof {
     return { sitzung: s };
   }
   async darf(x) { const s = typeof x.sitzung === 'string' && /^[0-9a-f]{36}$/.test(x.sitzung) && await this.a.get('sitzung:' + x.sitzung); if (!s || s.bis < x.jetzt || !x.pin || s.pin !== await fingerabdruck(x.pin)) nein('Bitte neu anmelden.', 401); }
-  async alles(x) { const te = new Map((await this.termine()).map(t => [t.id, t])); return { einst: await this.einst(), zutaten: await this.zutaten(), getraenke: await this.getraenke(), rezepte: await this.rezepte(), preise: await this.preise(), termine: (await this.termine()).sort((a, b) => a.datum.localeCompare(b.datum)), bestellungen: (await this.liste('best:')).map(({ token, ...o }) => zeigen(o, te.get(o.termin))).sort((a, b) => (a.slot + a.erstellt).localeCompare(b.slot + b.erstellt)), geraete: (await this.lies('push', [])).length, wecker: Object.fromEntries(Object.entries(await this.lies('wecker', {})).map(([i, ms]) => [i, ortszeit(ms).slice(0, 16)])), aktuell: (await this.naechster(x.jetzt))?.id ?? null, jetzt: x.jetzt, heute: ortszeit(x.jetzt).slice(0, 16) }; }
+  async alles(x) { const te = new Map((await this.termine()).map(t => [t.id, t])); return { einst: await this.einst(), zutaten: await this.zutaten(), getraenke: await this.getraenke(), rezepte: await this.rezepte(), preise: await this.preise(), termine: (await this.termine()).sort((a, b) => a.datum.localeCompare(b.datum)), bestellungen: (await this.liste('best:')).map(({ token, ...o }) => zeigen(o, te.get(o.termin))).sort((a, b) => (a.slot + a.erstellt).localeCompare(b.slot + b.erstellt)), geraete: (await this.lies('push', [])).length, folge: await this.lies('folge', {}), wecker: Object.fromEntries(Object.entries(await this.lies('wecker', {})).map(([i, ms]) => [i, ortszeit(ms).slice(0, 16)])), aktuell: (await this.naechster(x.jetzt))?.id ?? null, jetzt: x.jetzt, heute: ortszeit(x.jetzt).slice(0, 16) }; }
 
   async admin(was, k, x) {
     if (was === 'abmelden') { await this.a.delete('sitzung:' + x.sitzung); return {}; }
@@ -238,12 +238,16 @@ export class Hof {
       alt ? l.splice(l.indexOf(alt), 1, neu) : l.push(neu); await this.a.put('termine', l);
       // Verschiebt sich der Abend, wandert die Erinnerung mit
       const w = await this.lies('wecker', {}), ms = alt && w[alt.id], um = ms && inMs(`${neu.datum}T${neu.von}`) - inMs(`${alt.datum}T${alt.von}`); if (um) { w[alt.id] = ms + um; if (w[alt.id] <= x.jetzt) delete w[alt.id]; await this.a.put('wecker', w); }
+    } else if (was === 'reihenfolge') {
+      // Danis Reihenfolge am Ofen. Leer heißt wieder nach Uhrzeit
+      const t = (await this.termine()).find(y => y.id === k.termin) || nein('Den Termin gibt es nicht mehr.', 404), ids = [...new Set(Array.isArray(k.ids) ? k.ids.slice(0, 500) : [])].map(i => muster(i, /^[0-9a-f]{12}$/, 'Die Bestellung')), fo = await this.lies('folge', {});
+      if (ids.length) fo[t.id] = ids; else delete fo[t.id]; await this.a.put('folge', fo);
     } else if (was === 'erinnerung') {
       const t = (await this.termine()).find(y => y.id === k.termin) || nein('Den Termin gibt es nicht mehr.', 404), w = await this.lies('wecker', {});
       if (k.wann === null) delete w[t.id]; else { const s = String(k.wann), ms = inMs(tag(s.slice(0, 10), 'Datum') + 'T' + zeit(s.slice(11, 16), 'Uhrzeit')); if (ms <= x.jetzt) nein('Die Uhrzeit ist schon vorbei.'); if (ms > inMs(`${t.datum}T${t.bis}`)) nein('Da ist der Pizza-Abend schon vorbei.'); w[t.id] = ms; } await this.a.put('wecker', w);
     } else if (was === 'termin-loeschen') {
       const ks = await this.a.list({ prefix: `best:${muster(k.id, /^[a-z0-9]+$/, 'Termin')}:` }); for (const [key, o] of ks) { await this.a.delete(key); await this.a.delete('token:' + o.token); }
-      await this.a.put('termine', (await this.termine()).filter(t => t.id !== k.id)); const w = await this.lies('wecker', {}); if (w[k.id]) { delete w[k.id]; await this.a.put('wecker', w); }
+      await this.a.put('termine', (await this.termine()).filter(t => t.id !== k.id)); const w = await this.lies('wecker', {}); if (w[k.id]) { delete w[k.id]; await this.a.put('wecker', w); } const fo = await this.lies('folge', {}); if (fo[k.id]) { delete fo[k.id]; await this.a.put('folge', fo); }
     } else if (was === 'bestellung') {
       const key = `best:${k.termin}:${k.id}`, o = await this.a.get(key); if (!o) nein('Die Bestellung gibt es nicht mehr.', 404);
       if (k.status !== undefined) { if (!STATUS.includes(k.status)) nein('Unbekannter Status.'); o.status = k.status; if (k.status === 'storniert') o.storniert = x.jetzt; else delete o.storniert; }
