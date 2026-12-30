@@ -15,7 +15,7 @@ export const ZUTATEN = [
   z('zwiebeln', 'haupt', 'Zwiebeln', 'Endlich ein Grund zum Heulen.', 20, 'g'),
   z('paprika', 'haupt', 'Paprika', 'Damit du sagen kannst, es war Gemüse dabei.', 35, 'g'),
   z('peperoni', 'haupt', 'Peperoni', 'Sieht harmlos aus. Sagte dein Ex auch.', 3, 'Stück'),
-  z('oliven', 'haupt', 'Oliven', 'Liebe oder Trennungsgrund.', 20, 'g'),
+  z('oliven', 'haupt', 'Oliven', 'Liebe oder Trennungsgrund.', 6, 'Stück'),
   z('spinat', 'haupt', 'Spinat', 'Zählt offiziell als Salat.', 25, 'g'),
   z('basilikum', 'zugabe', 'Basilikum', 'Fürs Foto. Und fürs Gewissen.', 5, 'Blätter'),
   z('rucola', 'zugabe', 'Rucola', 'Unkraut mit Abitur.', 10, 'g'),
@@ -72,7 +72,7 @@ export const TERMIN = { id: 'silvester', datum: '2026-12-31', von: '17:00', bis:
 const e = (p, m) => ({ p, m });
 export const PREISE = {
   't-mehl': e(229, 1000), 't-semola': e(249, 1000), 't-salz': e(49, 500), 't-hefe-frisch': e(25, 42), 't-hefe-trocken': e(20, 7),
-  'z-sosse': e(249, 400), 'z-kaese': e(850, 1000), 'z-parmesan': e(449, 200), 'z-gorgonzola': e(299, 200), 'z-salami': e(199, 100), 'z-scharf': e(229, 100), 'z-schinken': e(159, 125), 'z-thunfisch': e(139, 130), 'z-pilze': e(199, 400), 'z-zwiebeln': e(129, 1000), 'z-paprika': e(299, 500), 'z-peperoni': e(179, 15), 'z-oliven': e(179, 150), 'z-spinat': e(179, 200),
+  'z-sosse': e(249, 400), 'z-kaese': e(850, 1000), 'z-parmesan': e(449, 200), 'z-gorgonzola': e(299, 200), 'z-salami': e(199, 100), 'z-scharf': e(229, 100), 'z-schinken': e(159, 125), 'z-thunfisch': e(139, 130), 'z-pilze': e(199, 400), 'z-zwiebeln': e(129, 1000), 'z-paprika': e(299, 500), 'z-peperoni': e(179, 15), 'z-oliven': e(179, 40), 'z-spinat': e(179, 200),
   'z-basilikum': e(179, 40), 'z-rucola': e(119, 125), 'z-knoblauch': e(79, 10), 'z-knobioel': e(399, 250), 'z-chilioel': e(449, 250), 'z-pesto': e(249, 190),
   'g-cola': e(85, 1), 'g-spezi': e(85, 1), 'g-spezi2': e(95, 1), 'g-energy': e(120, 1), 'g-sprudel': e(50, 1), 'g-still': e(50, 1), 'g-helles': e(95, 1), 'g-alkfrei': e(95, 1), 'g-schorle': e(90, 1), 'g-rotwein': e(600, 1), 'g-tiramisu': e(150, 1),
 };

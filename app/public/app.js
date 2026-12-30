@@ -218,7 +218,8 @@ function pin() {
 app.addEventListener('input', e => { if (e.target.id === 'name') e.target.classList.remove('fehlt'); });
 // Knöpfe werden beim Drücken kurz auf 97 % kleiner, auch bei schnellem Tippen
 document.addEventListener('pointerdown', e => {
-  const b = e.target.closest?.('button,a.cta,a.still'); if (!b || b.disabled || calm) return;
+  const b = e.target.closest?.('button,a.cta,a.still'); // Zeilen mit großer Tippfläche schrumpfen nicht, sonst geht der Tipp ins Leere
+  if (b?.matches('.hk_, .eri')) return; if (!b || b.disabled || calm) return;
   const t0 = performance.now(), a = b.animate({ scale: [1, .97] }, { duration: 90, easing: 'ease-out', fill: 'forwards' }), los = () => { removeEventListener('pointerup', los); removeEventListener('pointercancel', los); setTimeout(() => { b.animate({ scale: [.97, 1] }, { duration: 170, easing: 'ease-out' }); a.cancel(); }, Math.max(0, 100 - performance.now() + t0)); };
   addEventListener('pointerup', los); addEventListener('pointercancel', los);
 });

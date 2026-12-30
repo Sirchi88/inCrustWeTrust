@@ -23,8 +23,17 @@ export class HofSpeicher extends DurableObject {
     let k; try { k = JSON.parse(roh || '{}'); } catch { return json({ fehler: 'Das habe ich nicht verstanden.' }, 400); }
     let meldung = null;
     const a = await this.nacheinander(() => this.hof.anfrage(pfad, k, { jetzt: Date.now(), ip: r.headers.get('cf-connecting-ip') || 'lokal', pin: this.env.ADMIN_PIN, sitzung: r.headers.get('x-sitzung'), melde: m => { meldung = m; } }));
+    if (/^admin\/(erinnerung|termin)/.test(pfad) && a.status === 200) await this.nacheinander(async () => { await this.ctx.storage.put('seite', u.origin); await this.stellen(); });
     if (meldung) this.ctx.waitUntil(this.melden(u.origin, meldung));
     return json(a.daten, a.status);
+  }
+
+  // Wecker für die Erinnerung. Klappt das Verschicken nicht, versucht Cloudflare es von selbst noch mal
+  async stellen() { const n = await this.hof.naechsterWecker(); n ? await this.ctx.storage.setAlarm(n) : await this.ctx.storage.deleteAlarm(); }
+  async alarm() {
+    const l = await this.nacheinander(() => this.hof.faellig(Date.now())), seite = await this.ctx.storage.get('seite');
+    for (const { m } of l) if (m && await this.melden(seite, m) === false) throw Error('Erinnerung kam nicht raus');
+    await this.nacheinander(async () => { await this.hof.gewecktVon(l); await this.stellen(); });
   }
 
   async vapid() {
@@ -35,15 +44,16 @@ export class HofSpeicher extends DurableObject {
   // Namen und Bestellung gehen nur verschlüsselt raus. Handys ohne Schlüssel (ältere Anmeldung) bekommen eine Mitteilung ohne Inhalt.
   async melden(seite, m) {
     const l = await this.ctx.storage.get('push') || []; if (!l.length) return;
-    const v = await this.vapid(), s = await crypto.subtle.importKey('jwk', v.privat, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']), t = x => b64(new TextEncoder().encode(JSON.stringify(x))), tot = [];
+    const v = await this.vapid(), s = await crypto.subtle.importKey('jwk', v.privat, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']), t = x => b64(new TextEncoder().encode(JSON.stringify(x))), tot = []; let raus = 0;
     await Promise.all(l.map(async h => {
       const e = h.e || h;
       try {
         const kopf = t({ typ: 'JWT', alg: 'ES256' }) + '.' + t({ aud: new URL(e).origin, exp: (Date.now() / 1000 | 0) + 43200, sub: seite }), sig = b64(await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, s, new TextEncoder().encode(kopf)));
-        const body = h.k ? await verschluesseln(JSON.stringify(m), h) : undefined, r = await fetch(e, { method: 'POST', body, headers: { ...(body ? { 'content-encoding': 'aes128gcm', 'content-type': 'application/octet-stream' } : {}), TTL: '86400', Urgency: 'high', Authorization: `vapid t=${kopf}.${sig}, k=${v.oeffentlich}` } }); if (r.status === 404 || r.status === 410) tot.push(e);
+        const body = h.k ? await verschluesseln(JSON.stringify(m), h) : undefined, r = await fetch(e, { method: 'POST', body, headers: { ...(body ? { 'content-encoding': 'aes128gcm', 'content-type': 'application/octet-stream' } : {}), TTL: '86400', Urgency: 'high', Authorization: `vapid t=${kopf}.${sig}, k=${v.oeffentlich}` } }); if (r.status === 404 || r.status === 410) tot.push(e); else if (r.ok) raus++;
       } catch (f) { console.log('Mitteilung fehlgeschlagen', f.message); }
     }));
     if (tot.length) await this.nacheinander(async () => this.ctx.storage.put('push', (await this.ctx.storage.get('push') || []).filter(h => !tot.includes(h.e || h))));
+    return raus > 0 || tot.length === l.length;
   }
 }
 

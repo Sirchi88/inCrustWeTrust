@@ -54,13 +54,24 @@ export class Hof {
   einst() { return this.lies('einstellungen', EINSTELLUNGEN); }
   // Neue Zutaten aus dem Startbestand kommen genau einmal dazu. Was Dani danach löscht, bleibt gelöscht.
   async zutaten() {
-    const l = await this.a.get('zutaten'), stand = await this.a.get('stand') || 0; if (stand > 2) return l ?? structuredClone(ZUTATEN);
-    await this.a.put('stand', 3); if (!l) return structuredClone(ZUTATEN); const neu = structuredClone(ZUTATEN.find(z => z.id === 'thunfisch')), da = l.find(z => z.id === 'thunfisch');
+    const l = await this.a.get('zutaten'), stand = await this.a.get('stand') || 0; if (stand > 3) return l ?? structuredClone(ZUTATEN);
+    await this.a.put('stand', 4); if (!l) return structuredClone(ZUTATEN); const neu = structuredClone(ZUTATEN.find(z => z.id === 'thunfisch')), da = l.find(z => z.id === 'thunfisch');
     // Stand 3: Eine Dose Tomaten reicht für 6 Pizzen. Eine selbst eingetragene Menge bleibt
-    const so = l.find(z => z.id === 'sosse'); if (so && so.menge === 80 && so.einheit === 'g') so.menge = 66.6;
+    const so = l.find(z => z.id === 'sosse'); if (stand < 3 && so && so.menge === 80 && so.einheit === 'g') so.menge = 66.6;
+    // Stand 4: Oliven zählt Dani in Stück, eine Olive wiegt etwa 3,75 g
+    const ol = l.find(z => z.id === 'oliven'); if (ol?.einheit === 'g') { Object.assign(ol, { menge: 6, einheit: 'Stück' }); const p = await this.a.get('preise'); if (p?.['z-oliven']) { p['z-oliven'].m = Math.max(1, Math.round(p['z-oliven'].m / 3.75)); await this.a.put('preise', p); } }
     // Stand 2: Der Thunfisch hat jetzt sein Bild und geht damit an
     if (stand > 1); else if (da && !da.bild) Object.assign(da, { bild: neu.bild, aktiv: true }); else if (!stand && !da && !l.some(z => normal(z.name) === 'thunfisch')) { const i = l.findIndex(z => z.id === 'schinken'); l.splice(i < 0 ? l.length : i + 1, 0, neu); } await this.a.put('zutaten', l); return l;
   }
+  // Erinnerung an die Pizzaballen: je Termin ein Zeitpunkt. Der Server weckt sich dafür selbst
+  async naechsterWecker() { const l = Object.values(await this.lies('wecker', {})); return l.length ? Math.min(...l) : null; }
+  async faellig(jetzt) {
+    const w = await this.lies('wecker', {}), te = await this.termine(), l = []; for (const [id, ms] of Object.entries(w)) { if (ms > jetzt + 1000) continue; const t = te.find(x => x.id === id);
+      // Kam die Mitteilung stundenlang nicht raus, ist sie überholt
+      if (!t || jetzt - ms > 3 * 36e5) { l.push({ id, ms }); continue; }
+      const n = (await this.liste(`best:${id}:`)).filter(o => o.status !== 'storniert').reduce((s, o) => s + o.pizzen.length, 0); l.push({ id, ms, m: { titel: 'Pizzaballen rausholen!', text: `${n ? `${n} ${n === 1 ? 'Pizza ist' : 'Pizzen sind'} bestellt. ` : ''}Los geht es um ${t.von} Uhr.`, id: 'ballen' } }); } return l;
+  }
+  async gewecktVon(l) { const w = await this.lies('wecker', {}); for (const { id, ms } of l) if (w[id] === ms) delete w[id]; await this.a.put('wecker', w); }
   getraenke() { return this.lies('getraenke', GETRAENKE); }
   // Stand 2: Rezepte bestehen aus Schritten. Gespeicherte werden einmal umgebaut, davor kommt die Biga genau einmal dazu
   async rezepte() { const q = await this.a.get('rezepte'); if (!q) return structuredClone(REZEPTE); if ((q.stand || 0) < 2) { q.liste = q.liste.map(umbauen); if (!q.stand) q.liste.unshift(structuredClone(REZEPTE.liste[0])); q.stand = 2; await this.a.put('rezepte', q); } return q; }
@@ -181,7 +192,7 @@ export class Hof {
     return { sitzung: s };
   }
   async darf(x) { const s = typeof x.sitzung === 'string' && /^[0-9a-f]{36}$/.test(x.sitzung) && await this.a.get('sitzung:' + x.sitzung); if (!s || s.bis < x.jetzt || !x.pin || s.pin !== await fingerabdruck(x.pin)) nein('Bitte neu anmelden.', 401); }
-  async alles(x) { const te = new Map((await this.termine()).map(t => [t.id, t])); return { einst: await this.einst(), zutaten: await this.zutaten(), getraenke: await this.getraenke(), rezepte: await this.rezepte(), preise: await this.preise(), termine: (await this.termine()).sort((a, b) => a.datum.localeCompare(b.datum)), bestellungen: (await this.liste('best:')).map(({ token, ...o }) => zeigen(o, te.get(o.termin))).sort((a, b) => (a.slot + a.erstellt).localeCompare(b.slot + b.erstellt)), aktuell: (await this.naechster(x.jetzt))?.id ?? null, jetzt: x.jetzt, heute: ortszeit(x.jetzt).slice(0, 16) }; }
+  async alles(x) { const te = new Map((await this.termine()).map(t => [t.id, t])); return { einst: await this.einst(), zutaten: await this.zutaten(), getraenke: await this.getraenke(), rezepte: await this.rezepte(), preise: await this.preise(), termine: (await this.termine()).sort((a, b) => a.datum.localeCompare(b.datum)), bestellungen: (await this.liste('best:')).map(({ token, ...o }) => zeigen(o, te.get(o.termin))).sort((a, b) => (a.slot + a.erstellt).localeCompare(b.slot + b.erstellt)), geraete: (await this.lies('push', [])).length, wecker: Object.fromEntries(Object.entries(await this.lies('wecker', {})).map(([i, ms]) => [i, ortszeit(ms).slice(0, 16)])), aktuell: (await this.naechster(x.jetzt))?.id ?? null, jetzt: x.jetzt, heute: ortszeit(x.jetzt).slice(0, 16) }; }
 
   async admin(was, k, x) {
     if (was === 'abmelden') { await this.a.delete('sitzung:' + x.sitzung); return {}; }
@@ -225,9 +236,14 @@ export class Hof {
       const neu = { id: alt?.id || 't' + kennung().slice(0, 8), titel: text(v.titel ?? '', 40, 'Der Titel'), datum: tag(v.datum, 'Datum'), von: zeit(v.von, 'Beginn'), bis: zeit(v.bis, 'Ende'), schluss: tag(String(v.schluss).slice(0, 10), 'Bestellschluss') + 'T' + zeit(String(v.schluss).slice(11, 16), 'Bestellschluss'), teiglinge: ganz(v.teiglinge, 0, 90, 'Teiglinge'), proSlot: ganz(v.proSlot ?? 2, 1, 20, 'Pizzen pro Zeitfenster'), aktiv: v.aktiv !== false, ...(v.familie === true ? { familie: true, ...(v.ab === true ? { ab: true } : {}) } : {}) }, wort = text(v.wort ?? '', 30, 'Das Codewort'); if (wort) { if (wort.length < 4) nein('Das Codewort braucht mindestens 4 Zeichen.'); neu.wort = wort; }
       if (min(neu.bis) <= min(neu.von)) nein('Das Ende muss nach dem Beginn liegen.'); if (neu.schluss > `${neu.datum}T${neu.bis}`) nein('Der Bestellschluss liegt nach dem Pizza-Abend.');
       alt ? l.splice(l.indexOf(alt), 1, neu) : l.push(neu); await this.a.put('termine', l);
+      // Verschiebt sich der Abend, wandert die Erinnerung mit
+      const w = await this.lies('wecker', {}), ms = alt && w[alt.id], um = ms && inMs(`${neu.datum}T${neu.von}`) - inMs(`${alt.datum}T${alt.von}`); if (um) { w[alt.id] = ms + um; if (w[alt.id] <= x.jetzt) delete w[alt.id]; await this.a.put('wecker', w); }
+    } else if (was === 'erinnerung') {
+      const t = (await this.termine()).find(y => y.id === k.termin) || nein('Den Termin gibt es nicht mehr.', 404), w = await this.lies('wecker', {});
+      if (k.wann === null) delete w[t.id]; else { const s = String(k.wann), ms = inMs(tag(s.slice(0, 10), 'Datum') + 'T' + zeit(s.slice(11, 16), 'Uhrzeit')); if (ms <= x.jetzt) nein('Die Uhrzeit ist schon vorbei.'); if (ms > inMs(`${t.datum}T${t.bis}`)) nein('Da ist der Pizza-Abend schon vorbei.'); w[t.id] = ms; } await this.a.put('wecker', w);
     } else if (was === 'termin-loeschen') {
       const ks = await this.a.list({ prefix: `best:${muster(k.id, /^[a-z0-9]+$/, 'Termin')}:` }); for (const [key, o] of ks) { await this.a.delete(key); await this.a.delete('token:' + o.token); }
-      await this.a.put('termine', (await this.termine()).filter(t => t.id !== k.id));
+      await this.a.put('termine', (await this.termine()).filter(t => t.id !== k.id)); const w = await this.lies('wecker', {}); if (w[k.id]) { delete w[k.id]; await this.a.put('wecker', w); }
     } else if (was === 'bestellung') {
       const key = `best:${k.termin}:${k.id}`, o = await this.a.get(key); if (!o) nein('Die Bestellung gibt es nicht mehr.', 404);
       if (k.status !== undefined) { if (!STATUS.includes(k.status)) nein('Unbekannter Status.'); o.status = k.status; if (k.status === 'storniert') o.storniert = x.jetzt; else delete o.storniert; }
