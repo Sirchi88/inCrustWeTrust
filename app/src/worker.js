@@ -2,6 +2,7 @@
 // Weil dort alles nacheinander läuft, kann kein Zeitfenster doppelt vergeben werden.
 import { DurableObject } from 'cloudflare:workers';
 import { Hof, anschluss } from './kern.js';
+import { NAME } from './mail.js';
 import { b64, verschluesseln } from './post.js';
 
 const json = (d, status = 200) => Response.json(d, { status, headers: { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } });
@@ -21,16 +22,29 @@ export class HofSpeicher extends DurableObject {
     if (r.method !== 'POST') return json({ fehler: 'Das kenne ich nicht.' }, 404);
     const roh = await r.text(); if (roh.length > (pfad.startsWith('admin/') ? 700000 : 20000)) return json({ fehler: 'Das ist zu groß.' }, 413);
     let k; try { k = JSON.parse(roh || '{}'); } catch { return json({ fehler: 'Das habe ich nicht verstanden.' }, 400); }
-    let meldung = null;
-    const a = await this.nacheinander(() => this.hof.anfrage(pfad, k, { jetzt: Date.now(), ip: r.headers.get('cf-connecting-ip') || 'lokal', pin: this.env.ADMIN_PIN, sitzung: r.headers.get('x-sitzung'), melde: m => { meldung = m; } }));
-    if (/^admin\/(erinnerung|termin)/.test(pfad) && a.status === 200) await this.nacheinander(async () => { await this.ctx.storage.put('seite', u.origin); await this.stellen(); });
+    let meldung = null, brief = null;
+    const a = await this.nacheinander(() => this.hof.anfrage(pfad, k, { jetzt: Date.now(), ip: r.headers.get('cf-connecting-ip') || 'lokal', pin: this.env.ADMIN_PIN, sitzung: r.headers.get('x-sitzung'), melde: m => { meldung = m; }, post: m => { brief = m; }, seite: u.origin }));
+    if (pfad === 'admin/mail-test' && brief) { const f = await this.mailen(brief); return f ? json({ fehler: f }, 502) : json({}); }
+    if ((brief || pfad === 'storno' || /^admin\/(erinnerung|termin)/.test(pfad)) && a.status === 200) await this.nacheinander(async () => { await this.ctx.storage.put('seite', u.origin); await this.stellen(); });
     if (meldung) this.ctx.waitUntil(this.melden(u.origin, meldung));
+    if (brief) this.ctx.waitUntil(this.mailen(brief));
     return json(a.daten, a.status);
   }
 
   // Wecker für die Erinnerung. Klappt das Verschicken nicht, versucht Cloudflare es von selbst noch mal
   async stellen() { const n = await this.hof.naechsterWecker(); n ? await this.ctx.storage.setAlarm(n) : await this.ctx.storage.deleteAlarm(); }
+  // Übergibt die Mail an das Google-Skript. Gibt einen Fehlertext zurück oder nichts, wenn alles geklappt hat
+  async mailen(m) {
+    const p = await this.ctx.storage.get('mail'); let f = '';
+    try {
+      const r = await fetch(p.url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ schluessel: p.schluessel, name: NAME, ...m }), signal: AbortSignal.timeout(25000) }), t = await r.text(); let d; try { d = JSON.parse(t); } catch { }
+      f = d?.ok ? '' : d?.fehler ? 'Google sagt: ' + String(d.fehler).slice(0, 200) : 'Google lässt die Seite nicht rein. Prüf bei der Bereitstellung: Zugriff „Jeder“.';
+    } catch { f = 'Google hat nicht geantwortet. Probier es gleich noch mal.'; }
+    if (f) console.log('Mail fehlgeschlagen', f);
+    await this.nacheinander(async () => { const q = await this.ctx.storage.get('mail'); if ((q.fehler || '') !== f) await this.ctx.storage.put('mail', { ...q, fehler: f }); }); return f;
+  }
   async alarm() {
+    await this.nacheinander(() => this.hof.mailsWeg(Date.now()));
     const l = await this.nacheinander(() => this.hof.faellig(Date.now())), seite = await this.ctx.storage.get('seite');
     for (const { m } of l) if (m && await this.melden(seite, m) === false) throw Error('Erinnerung kam nicht raus');
     await this.nacheinander(async () => { await this.hof.gewecktVon(l); await this.stellen(); });

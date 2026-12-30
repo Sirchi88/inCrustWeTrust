@@ -100,3 +100,5 @@ dialog.rez .se :is(input,select,textarea){width:100%;min-height:46px;margin:0;pa
 /* Farbe ausprobieren */
 :where(.probe){--halo:initial}.probe{position:fixed;inset:0;z-index:90;overflow:hidden;background:var(--b2);color:var(--ink);cursor:pointer}.probe>*{pointer-events:none}.far small{display:block;font:600 12px Archivo,sans-serif}.far .da:not([aria-pressed=true]){outline:3px dashed #1f1813;outline-offset:2px}
 p+.far{margin-top:16px}@media(max-width:350px){.far button{font-size:15px;padding-inline:2px}}
+/* E-Mail an Gäste */
+.ro_{color:#a3200f;font-style:normal;font-weight:700}[data-klapp=mail] h3{margin:22px 0 0}.kb_{display:inline-flex;align-items:center;min-height:48px;padding:0 15px;font-weight:700;border:1.5px solid #241a14;border-radius:99px;color:inherit;text-decoration:none}

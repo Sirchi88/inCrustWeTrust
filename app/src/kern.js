@@ -1,5 +1,6 @@
 // Kern der Bestellseite: alle Regeln, unabhängig von Cloudflare. "ablage" ist ein einfacher Schlüssel-Wert-Speicher.
 import { ZUTATEN, GETRAENKE, EINSTELLUNGEN, REZEPTE, umbauen, TERMIN, PREISE } from './start.js';
+import { ADRESSE, brief, probebrief, skript, verdeckt } from './mail.js';
 
 export const ortszeit = ms => new Date(ms).toLocaleString('sv-SE', { timeZone: 'Europe/Berlin' }).replace(' ', 'T'); // 2026-12-31T17:00:00
 export const inMs = lokal => { const w = Date.parse(lokal.slice(0, 16) + ':00Z'); let t = w; for (let i = 0; i < 2; i++) t = w - (Date.parse(ortszeit(t) + 'Z') - t); return t; };
@@ -46,6 +47,8 @@ const STATUS = ['neu', 'ofen', 'fertig', 'abgeholt', 'storniert'];
 export const anschluss = ip => { ip = String(ip || 'lokal').toLowerCase(); if (!ip.includes(':')) return ip; const v4 = ip.match(/^::ffff:([\d.]+)$/); if (v4) return v4[1]; const [a, b] = ip.split('::'), l = a ? a.split(':') : [], r = b ? b.split(':') : []; return [...l, ...(b === undefined ? [] : Array(Math.max(0, 8 - l.length - r.length)).fill('0')), ...r].slice(0, 4).map(x => x.replace(/^0+(?=.)/, '')).join(':'); };
 // Neue Bestellungen je Anschluss in 12 Stunden, Änderungen je Bestellung und Stunde, Getränke je Bestellung
 const MAX_BEST = 6, MAX_AENDERN = 20, MAX_TRINKEN = 20;
+// E-Mails: je Bestellung und am Tag. Google erlaubt 100 am Tag
+const MAX_MAIL = 6, MAX_MAIL_TAG = 90;
 
 export class Hof {
   constructor(ablage) { this.a = ablage; }
@@ -64,7 +67,7 @@ export class Hof {
     if (stand > 1); else if (da && !da.bild) Object.assign(da, { bild: neu.bild, aktiv: true }); else if (!stand && !da && !l.some(z => normal(z.name) === 'thunfisch')) { const i = l.findIndex(z => z.id === 'schinken'); l.splice(i < 0 ? l.length : i + 1, 0, neu); } await this.a.put('zutaten', l); return l;
   }
   // Erinnerung an die Pizzaballen: je Termin ein Zeitpunkt. Der Server weckt sich dafür selbst
-  async naechsterWecker() { const l = Object.values(await this.lies('wecker', {})); return l.length ? Math.min(...l) : null; }
+  async naechsterWecker() { const l = [...Object.values(await this.lies('wecker', {})), ...(await this.mailsBis()).map(y => y.bis)]; return l.length ? Math.min(...l) : null; }
   async faellig(jetzt) {
     const w = await this.lies('wecker', {}), te = await this.termine(), l = []; for (const [id, ms] of Object.entries(w)) { if (ms > jetzt + 1000) continue; const t = te.find(x => x.id === id);
       // Kam die Mitteilung stundenlang nicht raus, ist sie überholt
@@ -72,6 +75,16 @@ export class Hof {
       const n = (await this.liste(`best:${id}:`)).filter(o => o.status !== 'storniert').reduce((s, o) => s + o.pizzen.length, 0); l.push({ id, ms, m: { titel: 'Pizzaballen rausholen!', text: `${n ? `${n} ${n === 1 ? 'Pizza ist' : 'Pizzen sind'} bestellt. ` : ''}Los geht es um ${t.von} Uhr.`, id: 'ballen' } }); } return l;
   }
   async gewecktVon(l) { const w = await this.lies('wecker', {}); for (const { id, ms } of l) if (w[id] === ms) delete w[id]; await this.a.put('wecker', w); }
+  // E-Mail an Gäste: Schlüssel für das Google-Skript, dessen Adresse und ob Gäste das Feld sehen
+  async post() { let p = await this.a.get('mail'); if (!p) { p = { schluessel: kennung(), url: '', an: false }; await this.a.put('mail', p); } return p; }
+  async schreiben(art, o, t, x) {
+    if (!o.mail || !x.post) return; const p = await this.post(); if (!p.an || !p.url || (o.mails || 0) >= MAX_MAIL) return;
+    const heute = ortszeit(x.jetzt).slice(0, 10), z = await this.lies('mailzahl', {}), n = z.tag === heute ? z.n : 0; if (n >= MAX_MAIL_TAG) return;
+    await this.a.put('mailzahl', { tag: heute, n: n + 1 }); o.mails = (o.mails || 0) + 1; x.post({ an: o.mail, ...brief(art, this.gast(o, t, x.jetzt), await this.einst(), x.seite) }); return true;
+  }
+  // Mail-Adressen nur so lange behalten wie nötig: zwölf Stunden nach dem Abend sind sie weg
+  async mailsBis() { const te = new Map((await this.termine()).map(t => [t.id, inMs(`${t.datum}T${t.bis}`) + 12 * 36e5])); return [...await this.a.list({ prefix: 'best:' })].filter(([, o]) => o.mail).map(([k, o]) => ({ k, o, bis: te.get(o.termin) || 0 })); }
+  async mailsWeg(jetzt) { for (const { k, o, bis } of await this.mailsBis()) if (bis <= jetzt + 1000) { delete o.mail; await this.a.put(k, o); } }
   getraenke() { return this.lies('getraenke', GETRAENKE); }
   // Stand 2: Rezepte bestehen aus Schritten. Gespeicherte werden einmal umgebaut, davor kommt die Biga genau einmal dazu
   async rezepte() { const q = await this.a.get('rezepte'); if (!q) return structuredClone(REZEPTE); if ((q.stand || 0) < 2) { q.liste = q.liste.map(umbauen); if (!q.stand) q.liste.unshift(structuredClone(REZEPTE.liste[0])); q.stand = 2; await this.a.put('rezepte', q); } return q; }
@@ -108,7 +121,7 @@ export class Hof {
   }
 
   async start(k, x) {
-    const jetzt = x.jetzt, e = await this.einst(), { t, falsch, zu, beide } = await this.sicht(k, x), aus = { ...(falsch ? { falsch } : {}), ...(zu ? { zu } : {}), ...(beide ? { beide } : {}), einst: e, zutaten: (await this.zutaten()).filter(z => z.aktiv || z.fix), getraenke: (await this.getraenke()).filter(g => g.aktiv && (!g.nach || e.nachspeise)), termin: null, jetzt };
+    const jetzt = x.jetzt, e = await this.einst(), { t, falsch, zu, beide } = await this.sicht(k, x), aus = { ...(falsch ? { falsch } : {}), ...(zu ? { zu } : {}), ...(beide ? { beide } : {}), einst: e, zutaten: (await this.zutaten()).filter(z => z.aktiv || z.fix), getraenke: (await this.getraenke()).filter(g => g.aktiv && (!g.nach || e.nachspeise)), termin: null, jetzt, ...(await this.post().then(p => p.an && p.url) ? { mail: true } : {}) };
     if (t?.familie) { aus.einst = { ...e, preis: 0, zahlung: '' }; for (const y of [...aus.zutaten, ...aus.getraenke]) y.preis = 0; }
     if (t) {
       const l = await this.lage(t, e, jetzt), frei = Math.max(0, ...l.slots.map(s => s.frei));
@@ -140,7 +153,7 @@ export class Hof {
     return { name, pizzen, getraenke, summe: pizzen.reduce((s, p) => s + p.preis, 0) + getraenke.reduce((s, x) => s + x.preis * x.n, 0) };
   }
 
-  gast(o, t, jetzt) { const { id, code, name, slot, pizzen, getraenke, summe, status, token, familie } = zeigen(o, t); return { ...(familie ? { familie } : {}), ...(t.ab ? { ab: true } : {}), id, code, name, slot, pizzen, getraenke, summe, status, token, datum: t.datum, schluss: t.schluss, termin: t.id, aenderbar: o.status === 'neu' && this.offen(t, jetzt), ics: { d: t.datum, t: slot, ...(t.ab ? { ab: 1 } : {}) } }; }
+  gast(o, t, jetzt) { const { id, code, name, slot, pizzen, getraenke, summe, status, token, familie, mail } = zeigen(o, t); return { ...(mail ? { mail: verdeckt(mail) } : {}), ...(familie ? { familie } : {}), ...(t.ab ? { ab: true } : {}), id, code, name, slot, pizzen, getraenke, summe, status, token, datum: t.datum, schluss: t.schluss, termin: t.id, aenderbar: o.status === 'neu' && this.offen(t, jetzt), ics: { d: t.datum, t: slot, ...(t.ab ? { ab: 1 } : {}) } }; }
   async meine(token) {
     const ref = typeof token === 'string' && /^[0-9a-f]{36}$/.test(token) && await this.a.get('token:' + token); if (!ref) nein('Diese Bestellung gibt es nicht mehr.', 404);
     const o = await this.a.get(ref), t = o && (await this.termine()).find(x => x.id === o.termin); return o && t ? { ref, o, t } : nein('Diese Bestellung gibt es nicht mehr.', 404);
@@ -153,7 +166,7 @@ export class Hof {
     if (k.token) { const m = await this.meine(k.token); alt = m.o; t = m.t; if (alt.status !== 'neu') nein('Diese Bestellung lässt sich nicht mehr ändern.', 409); await this.bremse('aendern', alt.id, MAX_AENDERN, 60, x.jetzt, false); }
     else { t = (await this.sicht({ ...k, offen: false }, x)).t; if (t && t.id !== k.termin) t = (await this.sicht({ ...k, offen: true }, x)).t; if (!t || t.id !== k.termin) nein('Der Termin hat sich geändert. Lade die Seite bitte neu.', 409); if (!dani) await this.bremse('best', x.ip, MAX_BEST, 720, x.jetzt, false); }
     if (!this.offen(t, x.jetzt)) nein('Bestellschluss war leider schon. Frag Dani direkt.', 409);
-    const neu = await this.pruefe(k, e, alt), l = await this.lage(t, e, x.jetzt, alt?.id), n = neu.pizzen.length;
+    const neu = await this.pruefe(k, e, alt), l = await this.lage(t, e, x.jetzt, alt?.id), n = neu.pizzen.length, mail = text(k.mail, 100, 'Die E-Mail-Adresse'); if (mail && !ADRESSE.test(mail)) nein('Die E-Mail-Adresse stimmt noch nicht ganz.'); if (mail && (await this.post()).an) neu.mail = mail;
     if (l.rest < n) nein(l.rest ? 'So viele Teiglinge sind nicht mehr da.' : 'Ausverkauft! Alle Teiglinge sind weg.', 409);
     const s = l.slots.find(y => t.ab || y.zeit === k.slot); if (!s) nein('Bitte such dir eine Abholzeit aus.');
     if (s.frei < n) nein(`Um ${s.zeit} Uhr ist gerade jemand schneller gewesen. Bitte wähl eine andere Zeit.`, 409);
@@ -167,7 +180,7 @@ export class Hof {
       const id = kennung().slice(0, 12); o = { id, termin: t.id, code: frei[crypto.getRandomValues(new Uint32Array(1))[0] % frei.length], token: kennung(), status: 'neu', bezahlt: false, erstellt: x.jetzt, slot: s.zeit, ...neu };
       await this.fegen(x.jetzt); if (!dani) await this.bremse('best', x.ip, MAX_BEST, 720, x.jetzt, true); await this.a.put('token:' + o.token, `best:${t.id}:${id}`);
     }
-    await this.a.put(`best:${t.id}:${o.id}`, o); x.melde?.(nachricht(alt ? 'geaendert' : 'neu', o, t, (await this.zutaten()).filter(z => z.muss).map(z => z.id), 'Nur ' + e.gruppen.muss)); return this.gast(o, t, x.jetzt);
+    await this.schreiben(alt ? 'geaendert' : 'neu', o, t, x); await this.a.put(`best:${t.id}:${o.id}`, o); x.melde?.(nachricht(alt ? 'geaendert' : 'neu', o, t, (await this.zutaten()).filter(z => z.muss).map(z => z.id), 'Nur ' + e.gruppen.muss)); return this.gast(o, t, x.jetzt);
   }
   async finden(k, x) {
     const code = Number(k.code), name = normal(text(k.name, 40, 'Der Name')); await this.bremse('code', x.ip, 8, 15, x.jetzt, false);
@@ -178,7 +191,7 @@ export class Hof {
   }
   async storno(k, x) {
     const { ref, o, t } = await this.meine(k.token); if (o.status !== 'neu' || !this.offen(t, x.jetzt)) nein('Stornieren geht nicht mehr. Sag Dani bitte direkt Bescheid.', 409);
-    o.status = 'storniert'; o.storniert = x.jetzt; await this.a.put(ref, o); x.melde?.(nachricht('storno', o, t)); return this.gast(o, t, x.jetzt);
+    o.status = 'storniert'; o.storniert = x.jetzt; await this.schreiben('storno', o, t, x); delete o.mail; await this.a.put(ref, o); x.melde?.(nachricht('storno', o, t)); return this.gast(o, t, x.jetzt);
   }
 
   /* ---------- Admin ---------- */
@@ -192,7 +205,7 @@ export class Hof {
     return { sitzung: s };
   }
   async darf(x) { const s = typeof x.sitzung === 'string' && /^[0-9a-f]{36}$/.test(x.sitzung) && await this.a.get('sitzung:' + x.sitzung); if (!s || s.bis < x.jetzt || !x.pin || s.pin !== await fingerabdruck(x.pin)) nein('Bitte neu anmelden.', 401); }
-  async alles(x) { const te = new Map((await this.termine()).map(t => [t.id, t])); return { einst: await this.einst(), zutaten: await this.zutaten(), getraenke: await this.getraenke(), rezepte: await this.rezepte(), preise: await this.preise(), termine: (await this.termine()).sort((a, b) => a.datum.localeCompare(b.datum)), bestellungen: (await this.liste('best:')).map(({ token, ...o }) => zeigen(o, te.get(o.termin))).sort((a, b) => (a.slot + a.erstellt).localeCompare(b.slot + b.erstellt)), geraete: (await this.lies('push', [])).length, folge: await this.lies('folge', {}), wecker: Object.fromEntries(Object.entries(await this.lies('wecker', {})).map(([i, ms]) => [i, ortszeit(ms).slice(0, 16)])), aktuell: (await this.naechster(x.jetzt))?.id ?? null, jetzt: x.jetzt, heute: ortszeit(x.jetzt).slice(0, 16) }; }
+  async alles(x) { const p = await this.post(), te = new Map((await this.termine()).map(t => [t.id, t])); return { einst: await this.einst(), zutaten: await this.zutaten(), getraenke: await this.getraenke(), rezepte: await this.rezepte(), preise: await this.preise(), termine: (await this.termine()).sort((a, b) => a.datum.localeCompare(b.datum)), bestellungen: (await this.liste('best:')).map(({ token, mail, mails, ...o }) => zeigen(o, te.get(o.termin))).sort((a, b) => (a.slot + a.erstellt).localeCompare(b.slot + b.erstellt)), mail: { url: p.url, an: p.an, fehler: p.fehler || '', skript: skript(p.schluessel) }, geraete: (await this.lies('push', [])).length, folge: await this.lies('folge', {}), wecker: Object.fromEntries(Object.entries(await this.lies('wecker', {})).map(([i, ms]) => [i, ortszeit(ms).slice(0, 16)])), aktuell: (await this.naechster(x.jetzt))?.id ?? null, jetzt: x.jetzt, heute: ortszeit(x.jetzt).slice(0, 16) }; }
 
   async admin(was, k, x) {
     if (was === 'abmelden') { await this.a.delete('sitzung:' + x.sitzung); return {}; }
@@ -242,6 +255,11 @@ export class Hof {
       // Danis Reihenfolge am Ofen. Leer heißt wieder nach Uhrzeit
       const t = (await this.termine()).find(y => y.id === k.termin) || nein('Den Termin gibt es nicht mehr.', 404), ids = [...new Set(Array.isArray(k.ids) ? k.ids.slice(0, 500) : [])].map(i => muster(i, /^[0-9a-f]{12}$/, 'Die Bestellung')), fo = await this.lies('folge', {});
       if (ids.length) fo[t.id] = ids; else delete fo[t.id]; await this.a.put('folge', fo);
+    } else if (was === 'mail') {
+      const p = await this.post(); if (k.url !== undefined) { const u = text(k.url, 400, 'Die Adresse'), m = u.match(/^https:\/\/script\.google\.com\/(?:macros\/u\/\d+|a\/(?:macros\/)?[\w.-]+(?:\/macros)?|macros)\/s\/([\w-]{20,200})\/exec$/); if (u && !m) nein('Das ist nicht die richtige Adresse. Sie beginnt mit https://script.google.com und endet mit /exec.'); p.url = m ? `https://script.google.com/macros/s/${m[1]}/exec` : ''; delete p.fehler; }
+      if (k.an !== undefined) p.an = k.an === true; if (!p.url) p.an = false; await this.a.put('mail', p);
+    } else if (was === 'mail-test') {
+      const an = text(k.an, 100, 'Die E-Mail-Adresse'); if (!ADRESSE.test(an)) nein('Die E-Mail-Adresse stimmt noch nicht ganz.'); if (!(await this.post()).url) nein('Speichere zuerst die Adresse von Google.'); x.post?.({ an, ...probebrief(x.seite) }); return {};
     } else if (was === 'erinnerung') {
       const t = (await this.termine()).find(y => y.id === k.termin) || nein('Den Termin gibt es nicht mehr.', 404), w = await this.lies('wecker', {});
       if (k.wann === null) delete w[t.id]; else { const s = String(k.wann), ms = inMs(tag(s.slice(0, 10), 'Datum') + 'T' + zeit(s.slice(11, 16), 'Uhrzeit')); if (ms <= x.jetzt) nein('Die Uhrzeit ist schon vorbei.'); if (ms > inMs(`${t.datum}T${t.bis}`)) nein('Da ist der Pizza-Abend schon vorbei.'); w[t.id] = ms; } await this.a.put('wecker', w);
@@ -263,7 +281,7 @@ export class Hof {
     return this.alles(x);
   }
 
-  // x: { jetzt, ip, pin, sitzung, melde }
+  // x: { jetzt, ip, pin, sitzung, melde, post, seite }
   async anfrage(pfad, k, x) {
     try {
       k = k && typeof k === 'object' && !Array.isArray(k) ? k : {}; x = { ...x, ip: anschluss(x.ip) };

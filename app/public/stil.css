@@ -112,3 +112,5 @@ html.splash{background:none}.splash body{background:#c62a18;transition:backgroun
 .priv{display:table;font:700 14px/1 Archivo,sans-serif;font-style:normal;background:var(--acc);color:var(--on);border-radius:99px;padding:6px 11px;margin:5px 0 6px}
 
 .abzeit{text-align:center;font-weight:700}.abzeit b{display:block;font:400 clamp(40px,13vw,60px)/1.15 var(--disp);color:var(--big,var(--ink));text-transform:uppercase}.pr:empty{display:none}
+.feld small{font-weight:500;font-size:15px;margin-left:4px}.mh{font-size:15px;margin:6px 0 0}
+.feld input{scroll-margin:110px 0 130px}.nb{white-space:nowrap}
