@@ -54,10 +54,12 @@ export class Hof {
   einst() { return this.lies('einstellungen', EINSTELLUNGEN); }
   // Neue Zutaten aus dem Startbestand kommen genau einmal dazu. Was Dani danach löscht, bleibt gelöscht.
   async zutaten() {
-    const l = await this.a.get('zutaten'), stand = await this.a.get('stand') || 0; if (stand > 1) return l ?? structuredClone(ZUTATEN);
-    await this.a.put('stand', 2); if (!l) return structuredClone(ZUTATEN); const neu = structuredClone(ZUTATEN.find(z => z.id === 'thunfisch')), da = l.find(z => z.id === 'thunfisch');
+    const l = await this.a.get('zutaten'), stand = await this.a.get('stand') || 0; if (stand > 2) return l ?? structuredClone(ZUTATEN);
+    await this.a.put('stand', 3); if (!l) return structuredClone(ZUTATEN); const neu = structuredClone(ZUTATEN.find(z => z.id === 'thunfisch')), da = l.find(z => z.id === 'thunfisch');
+    // Stand 3: Eine Dose Tomaten reicht für 6 Pizzen. Eine selbst eingetragene Menge bleibt
+    const so = l.find(z => z.id === 'sosse'); if (so && so.menge === 80 && so.einheit === 'g') so.menge = 66.6;
     // Stand 2: Der Thunfisch hat jetzt sein Bild und geht damit an
-    if (da && !da.bild) Object.assign(da, { bild: neu.bild, aktiv: true }); else if (!stand && !da && !l.some(z => normal(z.name) === 'thunfisch')) { const i = l.findIndex(z => z.id === 'schinken'); l.splice(i < 0 ? l.length : i + 1, 0, neu); } await this.a.put('zutaten', l); return l;
+    if (stand > 1); else if (da && !da.bild) Object.assign(da, { bild: neu.bild, aktiv: true }); else if (!stand && !da && !l.some(z => normal(z.name) === 'thunfisch')) { const i = l.findIndex(z => z.id === 'schinken'); l.splice(i < 0 ? l.length : i + 1, 0, neu); } await this.a.put('zutaten', l); return l;
   }
   getraenke() { return this.lies('getraenke', GETRAENKE); }
   // Stand 2: Rezepte bestehen aus Schritten. Gespeicherte werden einmal umgebaut, davor kommt die Biga genau einmal dazu

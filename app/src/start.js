@@ -1,8 +1,9 @@
 // Startbestand: gilt nur beim allerersten Start. Danach wird alles im Admin-Bereich gepflegt.
 const z = (id, gruppe, name, spruch, menge, einheit, mehr = {}) => ({ id, gruppe, name, spruch, preis: 0, aktiv: true, bild: id, menge, einheit, ...mehr });
 export const ZUTATEN = [
+  // Eine Dose Tomaten (400 g) reicht für 6 Pizzen, deshalb 66,6 g.
   // fix: steckt in jeder Pizza, ohne eigens gezeichnet zu werden. muss: liegt immer drauf und lässt sich nicht abwählen.
-  z('sosse', 'muss', 'San-Marzano-Tomaten', 'Ohne die läuft hier gar nichts.', 80, 'g', { fix: true, bild: 'tomaten' }),
+  z('sosse', 'muss', 'San-Marzano-Tomaten', 'Ohne die läuft hier gar nichts.', 66.6, 'g', { fix: true, bild: 'tomaten' }),
   z('kaese', 'muss', 'Fior di Latte', 'Zieht Fäden. Und Blicke.', 90, 'g', { muss: true }),
   z('parmesan', 'fundament', 'Parmesan', 'Alt, hart und trotzdem beliebt – eigentlich Must Have.', 10, 'g'),
   z('gorgonzola', 'fundament', 'Gorgonzola', 'Riecht wie Sporttasche, schmeckt wie Urlaub – Vorsicht, sehr intensiv.', 40, 'g'),
@@ -70,7 +71,7 @@ export const TERMIN = { id: 'silvester', datum: '2026-12-31', von: '17:00', bis:
 // Ungefähre Einkaufspreise, Richtwerte Ende 2026: Cent je Packung, Inhalt in der Einheit der Zutat. z Zutat, g Getränk, t Teig. Dani passt sie im Admin-Bereich an.
 const e = (p, m) => ({ p, m });
 export const PREISE = {
-  't-mehl': e(229, 1000), 't-salz': e(49, 500), 't-hefe-frisch': e(25, 42), 't-hefe-trocken': e(20, 7),
+  't-mehl': e(229, 1000), 't-semola': e(249, 1000), 't-salz': e(49, 500), 't-hefe-frisch': e(25, 42), 't-hefe-trocken': e(20, 7),
   'z-sosse': e(249, 400), 'z-kaese': e(850, 1000), 'z-parmesan': e(449, 200), 'z-gorgonzola': e(299, 200), 'z-salami': e(199, 100), 'z-scharf': e(229, 100), 'z-schinken': e(159, 125), 'z-thunfisch': e(139, 130), 'z-pilze': e(199, 400), 'z-zwiebeln': e(129, 1000), 'z-paprika': e(299, 500), 'z-peperoni': e(179, 15), 'z-oliven': e(179, 150), 'z-spinat': e(179, 200),
   'z-basilikum': e(179, 40), 'z-rucola': e(119, 125), 'z-knoblauch': e(79, 10), 'z-knobioel': e(399, 250), 'z-chilioel': e(449, 250), 'z-pesto': e(249, 190),
   'g-cola': e(85, 1), 'g-spezi': e(85, 1), 'g-spezi2': e(95, 1), 'g-energy': e(120, 1), 'g-sprudel': e(50, 1), 'g-still': e(50, 1), 'g-helles': e(95, 1), 'g-alkfrei': e(95, 1), 'g-schorle': e(90, 1), 'g-rotwein': e(600, 1), 'g-tiramisu': e(150, 1),

@@ -6,7 +6,7 @@ export const menge = (g, e = 'g') => (e === 'g' || e === 'ml') && g >= 1000 ? `$
 // Zum Abwiegen: Kilo nur bei glatten Zahlen, sonst genaue Gramm
 const wiege = (g, e) => g >= 1000 && Math.round(g) % 100 ? `${zahlDe(g)} ${e}` : menge(g, e);
 // Schlüssel für Einkauf und Preise. Wasser kommt aus der Leitung
-const schluessel = name => { const k = name.trim().toLowerCase(); return /wasser/.test(k) ? 'wasser' : /salz/.test(k) ? 'salz' : /hefe/.test(k) ? (/trocken/.test(k) ? 'hefe-trocken' : 'hefe-frisch') : /^(pizza)?mehl$/.test(k) ? 'mehl' : name.replace(/[^\p{L}\p{N} .,()&-]/gu, ' ').trim(); };
+const schluessel = name => { const k = name.trim().toLowerCase(); return /semola/.test(k) ? 'semola' : /wasser/.test(k) ? 'wasser' : /salz/.test(k) ? 'salz' : /hefe/.test(k) ? (/trocken/.test(k) ? 'hefe-trocken' : 'hefe-frisch') : /^(pizza)?mehl$/.test(k) ? 'mehl' : name.replace(/[^\p{L}\p{N} .,()&-]/gu, ' ').trim(); };
 const wiegbar = z => z.e === 'g' || z.e === 'ml';
 export const teigling = r => r.schritte.flatMap(s => s.zutaten).filter(wiegbar).reduce((a, z) => a + z.g, 0) / r.stueck;
 // Alles für n Pizzen zusammengezählt, gleiche Zutaten aus mehreren Schritten werden eine Zeile
@@ -17,7 +17,7 @@ export function teig(r, n) {
 export const aktives = A => A.rezepte.liste.find(r => r.id === A.rezepte.aktiv) || A.rezepte.liste[0];
 
 let id = null, n = 0, gw = 0; const klon = r => JSON.parse(JSON.stringify(r));
-const wann = (t, min) => { const d = new Date(`${t.datum}T${t.von}:00`); d.setTime(d.getTime() - min * 6e4); return `${d.toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'numeric' })} um ${d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}`; };
+export const wann = (t, min) => { const d = new Date(`${t.datum}T${t.von}:00`); d.setTime(d.getTime() - min * 6e4); return `${d.toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'numeric' })} um ${d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}`; };
 const dauer = m => [m >= 60 ? `${Math.floor(m / 60)} Std.` : '', m % 60 ? `${m % 60} Min.` : ''].filter(Boolean).join(' ');
 const faktor = r => n / r.stueck * (gw ? gw / teigling(r) : 1);
 export function rechner(A, t, pz) {
