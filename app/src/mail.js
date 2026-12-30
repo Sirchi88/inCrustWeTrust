@@ -2,7 +2,7 @@
 const h = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const euro = c => (c / 100).toLocaleString('de-DE', { style: 'currency', currency: 'EUR' });
 const tag = d => new Date(d + 'T12:00Z').toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).replace('. ', '.\u00a0');
-export const NAME = 'Danis Hofpizza _ In Crust We Trust';
+export const NAME = "Dani's Hof Pizza - In Crust we Trust";
 
 export const ADRESSE = /^[^\s@,;:<>"()[\]\\]+@[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/i;
 export const verdeckt = m => m ? m[0] + '…' + m.slice(m.indexOf('@')) : '';
